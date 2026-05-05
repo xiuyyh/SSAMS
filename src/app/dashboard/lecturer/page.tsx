@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from "react";
@@ -7,11 +8,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Users, Calendar, QrCode as QrIcon, BarChart3, LogOut } from "lucide-react";
+import { Plus, Users, Calendar, QrCode as QrIcon, BarChart3, LogOut, Clock, ChevronRight } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { useAuth, useFirestore, useCollection, useUser, useMemoFirebase } from "@/firebase";
-import { collection, query, where, addDoc, serverTimestamp, doc, setDoc } from "firebase/firestore";
+import { collection, query, where, addDoc, orderBy, doc, getDoc } from "firebase/firestore";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/hooks/use-toast";
 
@@ -26,12 +27,24 @@ export default function LecturerDashboard() {
   const [activeTab, setActiveTab] = useState("courses");
   const [newSessionData, setNewSessionData] = useState<any>(null);
 
+  // Courses Query
   const coursesQuery = useMemoFirebase(() => {
     if (!db || !user) return null;
     return query(collection(db, "courses"), where("lecturerId", "==", user.uid));
   }, [db, user]);
 
   const { data: courses, isLoading: coursesLoading } = useCollection(coursesQuery);
+
+  // Sessions Query for the selected course
+  const sessionsQuery = useMemoFirebase(() => {
+    if (!db || !selectedCourseId) return null;
+    return query(
+      collection(db, `courses/${selectedCourseId}/sessions`),
+      orderBy("sessionDate", "desc")
+    );
+  }, [db, selectedCourseId]);
+
+  const { data: sessions } = useCollection(sessionsQuery);
 
   const handleCreateCourse = async (e: any) => {
     e.preventDefault();
@@ -40,13 +53,13 @@ export default function LecturerDashboard() {
     const courseName = formData.get("name") as string;
     const level = formData.get("level") as string;
     const semester = formData.get("semester") as string;
+    const department = formData.get("department") as string;
 
     try {
-      const lecturerDoc = await doc(db, "lecturers", user.uid);
-      const courseRef = await addDoc(collection(db, "courses"), {
+      await addDoc(collection(db, "courses"), {
         name: courseName,
         courseCode: courseName.substring(0, 3).toUpperCase() + Math.floor(Math.random() * 900 + 100),
-        department: "CS", // Should ideally fetch from lecturer profile
+        department,
         level,
         semester,
         lecturerId: user.uid,
@@ -58,23 +71,28 @@ export default function LecturerDashboard() {
     }
   };
 
-  const handleGenerateSession = async () => {
+  const handleGenerateSession = async (e: any) => {
+    e.preventDefault();
     if (!selectedCourseId || !user) return;
     setIsGeneratingQr(true);
+    
+    const formData = new FormData(e.currentTarget);
+    const topic = formData.get("topic") as string || "General Lecture";
     const qrValue = `${selectedCourseId}-${Date.now()}`;
     const expiresAt = new Date(Date.now() + 15 * 60000); // 15 mins
 
     try {
-      const sessionRef = await addDoc(collection(db, `courses/${selectedCourseId}/sessions`), {
+      await addDoc(collection(db, `courses/${selectedCourseId}/sessions`), {
         courseId: selectedCourseId,
         sessionDate: new Date().toISOString(),
-        topic: "Today's Lecture",
+        topic,
         qrCodeValue: qrValue,
         qrCodeGeneratedAt: new Date().toISOString(),
         qrCodeExpiresAt: expiresAt.toISOString(),
         lecturerId: user.uid,
       });
-      setNewSessionData({ qrCodeValue: qrValue, expiresAt });
+      setNewSessionData({ qrCodeValue: qrValue, expiresAt, topic });
+      toast({ title: "Session started!" });
     } catch (error: any) {
       toast({ variant: "destructive", title: "Error creating session", description: error.message });
       setIsGeneratingQr(false);
@@ -82,41 +100,58 @@ export default function LecturerDashboard() {
   };
 
   const handleLogout = () => {
-    auth.signOut();
-    router.push("/");
+    auth.signOut().then(() => {
+      router.push("/");
+    });
   };
 
   if (coursesLoading) return <div className="flex items-center justify-center min-h-screen">Loading...</div>;
+
+  const selectedCourse = courses?.find(c => c.id === selectedCourseId);
 
   return (
     <div className="min-h-screen bg-background p-4 md:p-8">
       <div className="max-w-7xl mx-auto space-y-8">
         <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-headline font-bold text-primary">Lecturer Portal</h1>
-            <p className="text-muted-foreground">Manage your courses and track attendance</p>
+            <div className="flex items-center gap-2 mb-1">
+               <QrIcon className="h-6 w-6 text-primary" />
+               <h1 className="text-2xl font-headline font-bold text-primary">Lecturer Portal</h1>
+            </div>
+            <p className="text-muted-foreground text-sm font-body">Secure Attendance Management System</p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex items-center gap-2">
             <Dialog>
               <DialogTrigger asChild>
                 <Button className="bg-primary">
-                  <Plus className="mr-2 h-4 w-4" /> New Course
+                  <Plus className="mr-2 h-4 w-4" /> Create Course
                 </Button>
               </DialogTrigger>
               <DialogContent>
                 <form onSubmit={handleCreateCourse}>
                   <DialogHeader>
-                    <DialogTitle>Create New Course</DialogTitle>
-                    <DialogDescription>Setup your course details to begin tracking attendance.</DialogDescription>
+                    <DialogTitle>Setup New Course</DialogTitle>
+                    <DialogDescription>Add a course to your roster to begin tracking attendance.</DialogDescription>
                   </DialogHeader>
                   <div className="grid gap-4 py-4">
                     <div className="space-y-2">
-                      <Label htmlFor="name">Course Name</Label>
-                      <Input id="name" name="name" placeholder="e.g. Distributed Systems" required />
+                      <Label htmlFor="name">Course Title</Label>
+                      <Input id="name" name="name" placeholder="e.g. Distributed Computing" required />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="department">Department</Label>
+                      <Select name="department" required>
+                        <SelectTrigger><SelectValue placeholder="Select Department" /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="cs">Computer Science</SelectItem>
+                          <SelectItem value="eng">Engineering</SelectItem>
+                          <SelectItem value="bus">Business</SelectItem>
+                        </SelectContent>
+                      </Select>
                     </div>
                     <div className="grid grid-cols-2 gap-4">
                       <div className="space-y-2">
-                        <Label htmlFor="level">Target Level</Label>
+                        <Label htmlFor="level">Level</Label>
                         <Select name="level" required>
                           <SelectTrigger><SelectValue placeholder="Level" /></SelectTrigger>
                           <SelectContent>
@@ -128,7 +163,7 @@ export default function LecturerDashboard() {
                         </Select>
                       </div>
                       <div className="space-y-2">
-                        <Label htmlFor="semester">Target Semester</Label>
+                        <Label htmlFor="semester">Semester</Label>
                         <Select name="semester" required>
                           <SelectTrigger><SelectValue placeholder="Semester" /></SelectTrigger>
                           <SelectContent>
@@ -140,115 +175,143 @@ export default function LecturerDashboard() {
                     </div>
                   </div>
                   <DialogFooter>
-                    <Button type="submit" className="bg-primary">Create Course</Button>
+                    <Button type="submit" className="w-full">Create Course</Button>
                   </DialogFooter>
                 </form>
               </DialogContent>
             </Dialog>
-            <Button variant="outline" onClick={handleLogout}>
-              <LogOut className="mr-2 h-4 w-4" /> Logout
+            <Button variant="ghost" size="icon" onClick={handleLogout} className="text-muted-foreground hover:text-destructive">
+              <LogOut className="h-5 w-5" />
             </Button>
           </div>
         </header>
 
-        <Tabs defaultValue="courses" value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-          <TabsList className="bg-white/50 backdrop-blur-sm">
-            <TabsTrigger value="courses">My Courses</TabsTrigger>
-            <TabsTrigger value="sessions">Manage Sessions</TabsTrigger>
+        <Tabs defaultValue="courses" value={activeTab} onValueChange={setActiveTab} className="space-y-6">
+          <TabsList className="bg-white/50 backdrop-blur-sm p-1">
+            <TabsTrigger value="courses">Dashboard</TabsTrigger>
+            <TabsTrigger value="sessions" disabled={!selectedCourseId}>Sessions</TabsTrigger>
           </TabsList>
 
           <TabsContent value="courses" className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {courses?.map((course) => (
-                <Card key={course.id} className="group hover:shadow-lg transition-all border-l-4 border-l-primary">
-                  <CardHeader>
-                    <div className="flex justify-between items-start">
-                      <Badge variant="secondary" className="mb-2 uppercase text-[10px] tracking-wider font-bold bg-accent/20 text-accent-foreground">
-                        {course.courseCode} • Level {course.level}
-                      </Badge>
-                      <div className="p-2 rounded-full bg-primary/5 text-primary group-hover:bg-primary group-hover:text-white transition-colors">
-                        <Calendar className="h-4 w-4" />
+              {courses?.length === 0 ? (
+                <div className="col-span-full py-20 text-center border-2 border-dashed rounded-xl">
+                  <BarChart3 className="mx-auto h-12 w-12 text-muted-foreground opacity-20 mb-4" />
+                  <p className="text-muted-foreground">You haven't created any courses yet.</p>
+                </div>
+              ) : (
+                courses?.map((course) => (
+                  <Card key={course.id} className="group hover:shadow-md transition-all border-l-4 border-l-primary">
+                    <CardHeader>
+                      <div className="flex justify-between items-start">
+                        <Badge variant="secondary" className="uppercase text-[10px] tracking-wider font-bold">
+                          {course.courseCode}
+                        </Badge>
+                        <Calendar className="h-4 w-4 text-primary opacity-50" />
                       </div>
-                    </div>
-                    <CardTitle className="font-headline">{course.name}</CardTitle>
-                    <CardDescription>Semester {course.semester}</CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <div className="flex items-center text-sm text-muted-foreground">
-                      <Users className="mr-2 h-4 w-4 text-primary" />
-                      {course.studentIds?.length || 0} Students Registered
-                    </div>
-                    <div className="flex gap-2">
+                      <CardTitle className="font-headline text-lg mt-2">{course.name}</CardTitle>
+                      <CardDescription>Level {course.level} • Semester {course.semester}</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      <div className="flex items-center text-sm text-muted-foreground">
+                        <Users className="mr-2 h-4 w-4" />
+                        Active Class Roster
+                      </div>
                       <Button 
-                        variant="outline" 
-                        size="sm" 
-                        className="flex-1 text-primary border-primary hover:bg-primary/5"
+                        className="w-full"
                         onClick={() => {
                           setSelectedCourseId(course.id);
                           setActiveTab("sessions");
                         }}
                       >
-                        Manage Sessions
+                        Manage Sessions <ChevronRight className="ml-2 h-4 w-4" />
                       </Button>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
+                    </CardContent>
+                  </Card>
+                ))
+              )}
             </div>
           </TabsContent>
 
           <TabsContent value="sessions" className="space-y-6">
-            {!selectedCourseId ? (
-              <div className="flex flex-col items-center justify-center py-20 bg-white/50 rounded-xl border border-dashed border-primary/30">
-                <BarChart3 className="h-12 w-12 text-muted-foreground mb-4 opacity-20" />
-                <p className="text-muted-foreground">Select a course from 'My Courses' to manage sessions</p>
-                <Button variant="link" onClick={() => setActiveTab("courses")}>Back to Courses</Button>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                <div className="lg:col-span-1 space-y-6">
-                  <Card className="bg-primary text-white overflow-hidden relative">
-                    <div className="absolute right-[-20px] top-[-20px] opacity-10">
-                      <QrIcon size={120} />
-                    </div>
-                    <CardHeader>
-                      <CardTitle className="font-headline">New Session</CardTitle>
-                      <CardDescription className="text-primary-foreground/80">Generate a QR code for today's lecture</CardDescription>
-                    </CardHeader>
-                    <CardContent className="space-y-4 relative z-10">
-                      {!newSessionData ? (
-                        <Button 
-                          className="w-full bg-white text-primary hover:bg-secondary font-bold"
-                          onClick={handleGenerateSession}
-                        >
+            <div className="flex items-center gap-4 mb-4">
+               <Button variant="ghost" size="sm" onClick={() => setActiveTab("courses")}>&larr; Back</Button>
+               <h2 className="text-xl font-bold font-headline">{selectedCourse?.name}</h2>
+            </div>
+            
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+              <div className="lg:col-span-1 space-y-6">
+                <Card className="bg-primary text-white">
+                  <CardHeader>
+                    <CardTitle className="font-headline">Launch Session</CardTitle>
+                    <CardDescription className="text-primary-foreground/80">Generate a unique QR code for your class</CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    {!newSessionData ? (
+                      <form onSubmit={handleGenerateSession} className="space-y-4">
+                        <div className="space-y-2">
+                           <Label htmlFor="topic" className="text-white">Topic</Label>
+                           <Input name="topic" placeholder="e.g. Introduction to React" className="bg-white/10 border-white/20 text-white placeholder:text-white/50" />
+                        </div>
+                        <Button type="submit" className="w-full bg-white text-primary hover:bg-secondary">
                           Generate QR Code
                         </Button>
-                      ) : (
-                        <div className="p-4 bg-white rounded-lg flex flex-col items-center gap-4 animate-in fade-in zoom-in duration-300">
-                          <div className="w-48 h-48 bg-gray-100 flex items-center justify-center border-2 border-primary rounded-md p-2">
-                             <QrIcon className="h-40 w-40 text-primary" />
-                          </div>
-                          <p className="text-xs text-primary font-bold text-center">Session Code: {newSessionData.qrCodeValue}<br/>Expires in 15:00</p>
-                          <Button variant="outline" size="sm" className="w-full text-destructive border-destructive" onClick={() => { setNewSessionData(null); setIsGeneratingQr(false); }}>End Session</Button>
+                      </form>
+                    ) : (
+                      <div className="p-4 bg-white rounded-lg flex flex-col items-center gap-4 animate-in zoom-in duration-300">
+                        <div className="w-full aspect-square bg-gray-50 flex items-center justify-center border-2 border-primary rounded-md p-4">
+                           <QrIcon className="h-full w-full text-primary" />
                         </div>
-                      )}
-                    </CardContent>
-                  </Card>
-                </div>
-
-                <div className="lg:col-span-2 space-y-6">
-                  <Card>
-                    <CardHeader>
-                      <CardTitle className="font-headline">Recent Sessions</CardTitle>
-                      <CardDescription>View performance and attendance history</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                      <p className="text-muted-foreground text-sm italic">Session attendance logs will appear here once students start scanning.</p>
-                    </CardContent>
-                  </Card>
-                </div>
+                        <div className="text-center">
+                           <p className="text-xs font-bold text-primary mb-1">SESSION TOKEN</p>
+                           <code className="text-sm bg-primary/10 px-2 py-1 rounded text-primary">{newSessionData.qrCodeValue}</code>
+                           <p className="text-[10px] text-muted-foreground mt-2">Expires at {new Date(newSessionData.expiresAt).toLocaleTimeString()}</p>
+                        </div>
+                        <Button 
+                          variant="destructive" 
+                          size="sm" 
+                          className="w-full" 
+                          onClick={() => { setNewSessionData(null); setIsGeneratingQr(false); }}
+                        >
+                          Close QR Code
+                        </Button>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
               </div>
-            )}
+
+              <div className="lg:col-span-2 space-y-6">
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="font-headline">Session History</CardTitle>
+                    <CardDescription>Review past sessions and attendance logs</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-4">
+                      {sessions?.length === 0 ? (
+                        <p className="text-muted-foreground text-sm italic py-10 text-center">No sessions recorded yet.</p>
+                      ) : (
+                        sessions?.map((session) => (
+                          <div key={session.id} className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/30 transition-colors">
+                            <div className="flex items-center gap-4">
+                              <div className="p-2 bg-primary/10 rounded-full">
+                                <Clock className="h-4 w-4 text-primary" />
+                              </div>
+                              <div>
+                                <p className="font-bold text-sm">{session.topic}</p>
+                                <p className="text-xs text-muted-foreground">{new Date(session.sessionDate).toLocaleDateString()} • {new Date(session.sessionDate).toLocaleTimeString()}</p>
+                              </div>
+                            </div>
+                            <Button variant="outline" size="sm">View Logs</Button>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+            </div>
           </TabsContent>
         </Tabs>
       </div>
