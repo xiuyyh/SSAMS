@@ -8,23 +8,52 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { QrCode } from "lucide-react";
+import { useAuth, useFirestore } from "@/firebase";
+import { signInWithEmailAndPassword } from "firebase/auth";
+import { doc, getDoc } from "firebase/firestore";
+import { useToast } from "@/hooks/use-toast";
 
 export default function Login() {
   const router = useRouter();
+  const auth = useAuth();
+  const db = useFirestore();
+  const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    // Mock routing based on email domain or just redirect to student for demo
-    setTimeout(() => {
-      if (email.includes("lecturer")) {
+
+    try {
+      const userCredential = await signInWithEmailAndPassword(auth, email, password);
+      const user = userCredential.user;
+
+      // Check if user is a lecturer
+      const lecturerDoc = await getDoc(doc(db, "lecturers", user.uid));
+      if (lecturerDoc.exists()) {
         router.push("/dashboard/lecturer");
-      } else {
-        router.push("/dashboard/student");
+        return;
       }
-    }, 1000);
+
+      // Check if user is a student
+      const studentDoc = await getDoc(doc(db, "students", user.uid));
+      if (studentDoc.exists()) {
+        router.push("/dashboard/student");
+        return;
+      }
+
+      throw new Error("User profile not found.");
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Login failed",
+        description: error.message,
+      });
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -55,7 +84,13 @@ export default function Login() {
                 <Label htmlFor="password">Password</Label>
                 <Link href="#" className="text-xs text-primary hover:underline">Forgot password?</Link>
               </div>
-              <Input id="password" type="password" required />
+              <Input 
+                id="password" 
+                type="password" 
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required 
+              />
             </div>
           </CardContent>
           <CardFooter className="flex flex-col space-y-4">

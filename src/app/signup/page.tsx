@@ -9,12 +9,17 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { QrCode, GraduationCap, UserCircle } from "lucide-react";
+import { QrCode } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth, useFirestore } from "@/firebase";
+import { createUserWithEmailAndPassword } from "firebase/auth";
+import { doc, setDoc } from "firebase/firestore";
 
 export default function Signup() {
   const router = useRouter();
   const { toast } = useToast();
+  const auth = useAuth();
+  const db = useFirestore();
   const [role, setRole] = useState<"student" | "lecturer">("student");
   const [loading, setLoading] = useState(false);
 
@@ -22,15 +27,51 @@ export default function Signup() {
     e.preventDefault();
     setLoading(true);
 
-    // Mock signup logic - in a real app, this calls Firebase Auth & Firestore
-    setTimeout(() => {
-      setLoading(false);
+    const formData = new FormData(e.currentTarget);
+    const email = formData.get("email") as string;
+    const password = formData.get("password") as string;
+    const firstName = formData.get("firstName") as string;
+    const lastName = formData.get("lastName") as string;
+    const dept = formData.get("dept") as string;
+    const level = formData.get("level") as string;
+    const semester = formData.get("semester") as string;
+
+    try {
+      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+      const user = userCredential.user;
+
+      if (role === "lecturer") {
+        await setDoc(doc(db, "lecturers", user.uid), {
+          id: user.uid,
+          name: `${firstName} ${lastName}`,
+          email,
+          department: dept,
+        });
+      } else {
+        await setDoc(doc(db, "students", user.uid), {
+          id: user.uid,
+          name: `${firstName} ${lastName}`,
+          email,
+          department: dept,
+          level,
+          semester,
+        });
+      }
+
       toast({
         title: "Account created successfully",
         description: `Welcome to ScanAttend Pro as a ${role}.`,
       });
       router.push(role === "student" ? "/dashboard/student" : "/dashboard/lecturer");
-    }, 1500);
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Signup failed",
+        description: error.message,
+      });
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -62,22 +103,22 @@ export default function Signup() {
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="firstName">First Name</Label>
-                <Input id="firstName" placeholder="John" required />
+                <Input id="firstName" name="firstName" placeholder="John" required />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="lastName">Last Name</Label>
-                <Input id="lastName" placeholder="Doe" required />
+                <Input id="lastName" name="lastName" placeholder="Doe" required />
               </div>
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
-              <Input id="email" type="email" placeholder="john@university.edu" required />
+              <Input id="email" name="email" type="email" placeholder="john@university.edu" required />
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="dept">Department</Label>
-              <Select required>
+              <Select name="dept" required>
                 <SelectTrigger>
                   <SelectValue placeholder="Select Department" />
                 </SelectTrigger>
@@ -94,7 +135,7 @@ export default function Signup() {
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="level">Level</Label>
-                  <Select required>
+                  <Select name="level" required>
                     <SelectTrigger>
                       <SelectValue placeholder="Select Level" />
                     </SelectTrigger>
@@ -108,7 +149,7 @@ export default function Signup() {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="semester">Semester</Label>
-                  <Select required>
+                  <Select name="semester" required>
                     <SelectTrigger>
                       <SelectValue placeholder="Select Semester" />
                     </SelectTrigger>
@@ -123,7 +164,7 @@ export default function Signup() {
 
             <div className="space-y-2">
               <Label htmlFor="password">Password</Label>
-              <Input id="password" type="password" required />
+              <Input id="password" name="password" type="password" required />
             </div>
           </CardContent>
           <CardFooter className="flex flex-col space-y-4">
