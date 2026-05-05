@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from "react";
@@ -24,7 +25,7 @@ export default function Signup() {
   const [role, setRole] = useState<"student" | "lecturer">("student");
   const [loading, setLoading] = useState(false);
 
-  const authBg = PlaceHolderImages.find(img => img.id === "auth-bg")?.imageUrl || "";
+  const authBg = PlaceHolderImages.find(img => img.id === "auth-bg")?.imageUrl;
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -81,16 +82,18 @@ export default function Signup() {
     <div className="min-h-screen flex flex-col lg:flex-row bg-background">
       {/* Left side: Hero Image (visible on desktop) */}
       <div className="hidden lg:flex lg:w-1/2 relative bg-primary">
-        <Image
-          src={authBg}
-          alt="ScanAttend Pro Registration"
-          fill
-          className="object-cover opacity-80"
-          priority
-          data-ai-hint="academic study"
-        />
+        {authBg && (
+          <Image
+            src={authBg}
+            alt="ScanAttend Pro Registration"
+            fill
+            className="object-cover opacity-80"
+            priority
+            data-ai-hint="academic study"
+          />
+        )}
         <div className="absolute inset-0 bg-gradient-to-t from-primary/80 to-transparent flex items-end p-16">
-          <div className="max-w-md text-white">
+          <div className="max-w-md text-white z-10">
             <h1 className="text-5xl font-headline font-bold mb-6">Join the Network</h1>
             <p className="text-xl font-body opacity-90">Start your journey with ScanAttend Pro and experience modern attendance management.</p>
           </div>

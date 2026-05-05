@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect } from "react";
@@ -25,7 +26,7 @@ export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
-  const authBg = PlaceHolderImages.find(img => img.id === "auth-bg")?.imageUrl || "";
+  const authBg = PlaceHolderImages.find(img => img.id === "auth-bg")?.imageUrl;
 
   useEffect(() => {
     if (user && !isUserLoading) {
@@ -85,16 +86,18 @@ export default function Login() {
     <div className="min-h-screen flex flex-col lg:flex-row bg-background">
       {/* Left side: Hero Image (visible on desktop) */}
       <div className="hidden lg:flex lg:w-1/2 relative bg-primary">
-        <Image
-          src={authBg}
-          alt="ScanAttend Pro Academic Environment"
-          fill
-          className="object-cover opacity-80"
-          priority
-          data-ai-hint="academic study"
-        />
+        {authBg && (
+          <Image
+            src={authBg}
+            alt="ScanAttend Pro Academic Environment"
+            fill
+            className="object-cover opacity-80"
+            priority
+            data-ai-hint="academic study"
+          />
+        )}
         <div className="absolute inset-0 bg-gradient-to-t from-primary/80 to-transparent flex items-end p-16">
-          <div className="max-w-md text-white">
+          <div className="max-w-md text-white z-10">
             <h1 className="text-5xl font-headline font-bold mb-6">ScanAttend Pro</h1>
             <p className="text-xl font-body opacity-90">Digitalizing academic attendance with security and precision.</p>
           </div>
