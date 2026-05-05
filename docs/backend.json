@@ -122,6 +122,31 @@
         "lecturerId"
       ]
     },
+    "Department": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Department",
+      "type": "object",
+      "description": "Represents a department created by a lecturer to categorize courses.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Department entity."
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of the department."
+        },
+        "lecturerId": {
+          "type": "string",
+          "description": "The ID of the lecturer who created this department."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "lecturerId"
+      ]
+    },
     "CourseSession": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "CourseSession",
@@ -250,6 +275,16 @@
             "$ref": "#/backend/entities/Course"
           },
           "description": "Course details."
+        }
+      },
+      {
+        "path": "/departments/{departmentId}",
+        "definition": {
+          "entityName": "Department",
+          "schema": {
+            "$ref": "#/backend/entities/Department"
+          },
+          "description": "Dynamic departments created by lecturers."
         }
       },
       {

@@ -8,14 +8,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Users, Calendar, QrCode as QrIcon, BarChart3, LogOut, Clock, ChevronRight, UserCheck } from "lucide-react";
+import { Plus, Users, Calendar, QrCode as QrIcon, BarChart3, LogOut, Clock, ChevronRight, UserCheck, Edit2, Trash2, Building2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { useAuth, useFirestore, useCollection, useUser, useMemoFirebase } from "@/firebase";
-import { collection, query, where, addDoc, orderBy } from "firebase/firestore";
+import { collection, query, where, addDoc, orderBy, updateDoc, deleteDoc, doc } from "firebase/firestore";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/hooks/use-toast";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 
 export default function LecturerDashboard() {
   const { user } = useUser();
@@ -28,6 +29,22 @@ export default function LecturerDashboard() {
   const [isGeneratingQr, setIsGeneratingQr] = useState(false);
   const [activeTab, setActiveTab] = useState("courses");
   const [newSessionData, setNewSessionData] = useState<any>(null);
+
+  // CRUD States
+  const [editingCourse, setEditingCourse] = useState<any>(null);
+  const [editingDept, setEditingDept] = useState<any>(null);
+
+  // Departments Query: List departments created by this lecturer
+  const departmentsQuery = useMemoFirebase(() => {
+    if (!db || !user?.uid) return null;
+    return query(
+      collection(db, "departments"),
+      where("lecturerId", "==", user.uid),
+      orderBy("name", "asc")
+    );
+  }, [db, user?.uid]);
+
+  const { data: departments, isLoading: deptsLoading } = useCollection(departmentsQuery);
 
   // Courses Query: List courses owned by this lecturer
   const coursesQuery = useMemoFirebase(() => {
@@ -65,7 +82,8 @@ export default function LecturerDashboard() {
 
   const { data: attendanceList } = useCollection(attendanceQuery);
 
-  const handleCreateCourse = async (e: any) => {
+  // Course Handlers
+  const handleCreateCourse = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!user?.uid || !db) return;
     const formData = new FormData(e.currentTarget);
@@ -74,19 +92,71 @@ export default function LecturerDashboard() {
     const semester = formData.get("semester") as string;
     const department = formData.get("department") as string;
 
-    try {
-      await addDoc(collection(db, "courses"), {
-        name: courseName,
-        courseCode: courseName.substring(0, 3).toUpperCase() + Math.floor(Math.random() * 900 + 100),
-        department,
-        level,
-        semester,
-        lecturerId: user.uid,
-      });
-      toast({ title: "Course created!" });
-    } catch (error: any) {
-      toast({ variant: "destructive", title: "Error creating course", description: error.message });
-    }
+    addDoc(collection(db, "courses"), {
+      name: courseName,
+      courseCode: courseName.substring(0, 3).toUpperCase() + Math.floor(Math.random() * 900 + 100),
+      department,
+      level,
+      semester,
+      lecturerId: user.uid,
+    });
+    toast({ title: "Course created!" });
+  };
+
+  const handleUpdateCourse = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!db || !editingCourse) return;
+    const formData = new FormData(e.currentTarget);
+    const courseName = formData.get("name") as string;
+    const level = formData.get("level") as string;
+    const semester = formData.get("semester") as string;
+    const department = formData.get("department") as string;
+
+    updateDoc(doc(db, "courses", editingCourse.id), {
+      name: courseName,
+      department,
+      level,
+      semester,
+    });
+    setEditingCourse(null);
+    toast({ title: "Course updated!" });
+  };
+
+  const handleDeleteCourse = async (id: string) => {
+    if (!db) return;
+    deleteDoc(doc(db, "courses", id));
+    toast({ title: "Course deleted" });
+  };
+
+  // Department Handlers
+  const handleCreateDept = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!user?.uid || !db) return;
+    const formData = new FormData(e.currentTarget);
+    const name = formData.get("name") as string;
+
+    addDoc(collection(db, "departments"), {
+      name,
+      lecturerId: user.uid,
+    });
+    toast({ title: "Department added!" });
+  };
+
+  const handleUpdateDept = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!db || !editingDept) return;
+    const formData = new FormData(e.currentTarget);
+    const name = formData.get("name") as string;
+
+    updateDoc(doc(db, "departments", editingDept.id), { name });
+    setEditingDept(null);
+    toast({ title: "Department updated!" });
+  };
+
+  const handleDeleteDept = async (id: string) => {
+    if (!db) return;
+    deleteDoc(doc(db, "departments", id));
+    toast({ title: "Department removed" });
   };
 
   const handleGenerateSession = async (e: any) => {
@@ -99,21 +169,16 @@ export default function LecturerDashboard() {
     const qrValue = `${selectedCourseId}-${Date.now()}`;
     const expiresAt = new Date(Date.now() + 30 * 60000); // 30 mins
 
-    try {
-      await addDoc(collection(db, "sessions"), {
-        courseId: selectedCourseId,
-        sessionDate: new Date().toISOString(),
-        topic,
-        qrCodeValue: qrValue,
-        qrCodeExpiresAt: expiresAt.toISOString(),
-        lecturerId: user.uid,
-      });
-      setNewSessionData({ qrCodeValue: qrValue, expiresAt, topic });
-      toast({ title: "Session started!" });
-    } catch (error: any) {
-      toast({ variant: "destructive", title: "Error creating session", description: error.message });
-      setIsGeneratingQr(false);
-    }
+    addDoc(collection(db, "sessions"), {
+      courseId: selectedCourseId,
+      sessionDate: new Date().toISOString(),
+      topic,
+      qrCodeValue: qrValue,
+      qrCodeExpiresAt: expiresAt.toISOString(),
+      lecturerId: user.uid,
+    });
+    setNewSessionData({ qrCodeValue: qrValue, expiresAt, topic });
+    toast({ title: "Session started!" });
   };
 
   const handleLogout = () => {
@@ -122,7 +187,7 @@ export default function LecturerDashboard() {
     });
   };
 
-  if (coursesLoading) {
+  if (coursesLoading || deptsLoading) {
     return (
       <div className="flex flex-col items-center justify-center min-h-screen gap-4">
         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
@@ -167,10 +232,13 @@ export default function LecturerDashboard() {
                       <Select name="department" required>
                         <SelectTrigger><SelectValue placeholder="Select Department" /></SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="cs">Computer Science</SelectItem>
-                          <SelectItem value="eng">Engineering</SelectItem>
-                          <SelectItem value="bus">Business</SelectItem>
-                          <SelectItem value="med">Medicine</SelectItem>
+                          {departments?.length === 0 ? (
+                            <div className="p-2 text-xs text-muted-foreground">No departments found. Go to Departments tab to add one.</div>
+                          ) : (
+                            departments?.map(d => (
+                              <SelectItem key={d.id} value={d.name}>{d.name}</SelectItem>
+                            ))
+                          )}
                         </SelectContent>
                       </Select>
                     </div>
@@ -214,6 +282,7 @@ export default function LecturerDashboard() {
         <Tabs defaultValue="courses" value={activeTab} onValueChange={setActiveTab} className="space-y-6">
           <TabsList className="bg-white/50 backdrop-blur-sm p-1">
             <TabsTrigger value="courses">Dashboard</TabsTrigger>
+            <TabsTrigger value="departments">Departments</TabsTrigger>
             <TabsTrigger value="sessions" disabled={!selectedCourseId}>Sessions</TabsTrigger>
           </TabsList>
 
@@ -226,21 +295,42 @@ export default function LecturerDashboard() {
                 </div>
               ) : (
                 courses?.map((course) => (
-                  <Card key={course.id} className="group hover:shadow-md transition-all border-l-4 border-l-primary">
-                    <CardHeader>
+                  <Card key={course.id} className="group hover:shadow-md transition-all border-l-4 border-l-primary flex flex-col">
+                    <CardHeader className="flex-1">
                       <div className="flex justify-between items-start">
                         <Badge variant="secondary" className="uppercase text-[10px] tracking-wider font-bold">
                           {course.courseCode}
                         </Badge>
-                        <Calendar className="h-4 w-4 text-primary opacity-50" />
+                        <div className="flex gap-1">
+                          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setEditingCourse(course)}>
+                            <Edit2 className="h-3 w-3" />
+                          </Button>
+                          <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive">
+                                <Trash2 className="h-3 w-3" />
+                              </Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                              <AlertDialogHeader>
+                                <AlertDialogTitle>Delete Course?</AlertDialogTitle>
+                                <AlertDialogDescription>This will permanently remove {course.name} and all its session data.</AlertDialogDescription>
+                              </AlertDialogHeader>
+                              <AlertDialogFooter>
+                                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                <AlertDialogAction onClick={() => handleDeleteCourse(course.id)} className="bg-destructive">Delete</AlertDialogAction>
+                              </AlertDialogFooter>
+                            </AlertDialogContent>
+                          </AlertDialog>
+                        </div>
                       </div>
                       <CardTitle className="font-headline text-lg mt-2">{course.name}</CardTitle>
-                      <CardDescription>Level {course.level} • Semester {course.semester}</CardDescription>
+                      <CardDescription>{course.department} • Level {course.level}</CardDescription>
                     </CardHeader>
-                    <CardContent className="space-y-4">
+                    <CardContent className="space-y-4 pt-0">
                       <div className="flex items-center text-sm text-muted-foreground">
                         <Users className="mr-2 h-4 w-4" />
-                        Active Class Roster
+                        Semester {course.semester}
                       </div>
                       <Button 
                         className="w-full"
@@ -255,6 +345,52 @@ export default function LecturerDashboard() {
                   </Card>
                 ))
               )}
+            </div>
+          </TabsContent>
+
+          <TabsContent value="departments" className="space-y-6">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+              <Card className="lg:col-span-1">
+                <CardHeader>
+                  <CardTitle className="font-headline flex items-center gap-2">
+                    <Building2 className="h-5 w-5 text-primary" />
+                    Manage Departments
+                  </CardTitle>
+                  <CardDescription>Define departments to categorize your courses.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <form onSubmit={handleCreateDept} className="space-y-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="deptName">New Department Name</Label>
+                      <Input id="deptName" name="name" placeholder="e.g. Computer Science" required />
+                    </div>
+                    <Button type="submit" className="w-full">Add Department</Button>
+                  </form>
+                </CardContent>
+              </Card>
+
+              <div className="lg:col-span-2 space-y-4">
+                <h3 className="text-lg font-bold font-headline">Active Departments</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {departments?.length === 0 ? (
+                    <p className="text-muted-foreground italic col-span-full">No departments defined yet.</p>
+                  ) : (
+                    departments?.map(dept => (
+                      <div key={dept.id} className="flex items-center justify-between p-4 border rounded-lg bg-white shadow-sm">
+                        <span className="font-medium">{dept.name}</span>
+                        <div className="flex gap-2">
+                          <Button variant="ghost" size="icon" onClick={() => setEditingDept(dept)}>
+                            <Edit2 className="h-4 w-4" />
+                          </Button>
+                          <Button variant="ghost" size="icon" className="text-destructive" onClick={() => handleDeleteDept(dept.id)}>
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
             </div>
           </TabsContent>
 
@@ -374,6 +510,83 @@ export default function LecturerDashboard() {
           </TabsContent>
         </Tabs>
       </div>
+
+      {/* Edit Course Dialog */}
+      <Dialog open={!!editingCourse} onOpenChange={(open) => !open && setEditingCourse(null)}>
+        <DialogContent>
+          <form onSubmit={handleUpdateCourse}>
+            <DialogHeader>
+              <DialogTitle>Edit Course</DialogTitle>
+              <DialogDescription>Update the details for this course.</DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-4 py-4">
+              <div className="space-y-2">
+                <Label htmlFor="editName">Course Title</Label>
+                <Input id="editName" name="name" defaultValue={editingCourse?.name} required />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="editDept">Department</Label>
+                <Select name="department" defaultValue={editingCourse?.department} required>
+                  <SelectTrigger><SelectValue placeholder="Select Department" /></SelectTrigger>
+                  <SelectContent>
+                    {departments?.map(d => (
+                      <SelectItem key={d.id} value={d.name}>{d.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="editLevel">Level</Label>
+                  <Select name="level" defaultValue={editingCourse?.level} required>
+                    <SelectTrigger><SelectValue placeholder="Level" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="100">100 Level</SelectItem>
+                      <SelectItem value="200">200 Level</SelectItem>
+                      <SelectItem value="300">300 Level</SelectItem>
+                      <SelectItem value="400">400 Level</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="editSemester">Semester</Label>
+                  <Select name="semester" defaultValue={editingCourse?.semester} required>
+                    <SelectTrigger><SelectValue placeholder="Semester" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="1">1st Semester</SelectItem>
+                      <SelectItem value="2">2nd Semester</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button type="submit" className="w-full">Save Changes</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Department Dialog */}
+      <Dialog open={!!editingDept} onOpenChange={(open) => !open && setEditingDept(null)}>
+        <DialogContent>
+          <form onSubmit={handleUpdateDept}>
+            <DialogHeader>
+              <DialogTitle>Edit Department</DialogTitle>
+              <DialogDescription>Change the name of this department.</DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-4 py-4">
+              <div className="space-y-2">
+                <Label htmlFor="editDeptName">Name</Label>
+                <Input id="editDeptName" name="name" defaultValue={editingDept?.name} required />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button type="submit" className="w-full">Update Name</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

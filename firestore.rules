@@ -5,7 +5,7 @@ service cloud.firestore {
     /*
      * TEST MODE RULES
      * These rules allow any authenticated user to read and write to any document in the database.
-     * Updated to trigger deployment watcher for composite indexing support.
+     * Updated to support CRUD for dynamic departments and courses.
      */
     match /{document=**} {
       allow read, write: if request.auth != null;
