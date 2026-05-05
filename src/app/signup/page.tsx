@@ -1,9 +1,9 @@
-
 "use client";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,6 +14,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth, useFirestore } from "@/firebase";
 import { createUserWithEmailAndPassword } from "firebase/auth";
 import { doc, setDoc } from "firebase/firestore";
+import { PlaceHolderImages } from "@/lib/placeholder-images";
 
 export default function Signup() {
   const router = useRouter();
@@ -22,6 +23,8 @@ export default function Signup() {
   const db = useFirestore();
   const [role, setRole] = useState<"student" | "lecturer">("student");
   const [loading, setLoading] = useState(false);
+
+  const authBg = PlaceHolderImages.find(img => img.id === "auth-bg")?.imageUrl || "";
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -75,108 +78,132 @@ export default function Signup() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-background">
-      <Card className="w-full max-w-lg shadow-xl border-t-4 border-t-primary">
-        <CardHeader className="space-y-1 text-center">
-          <CardTitle className="text-2xl font-headline">Join ScanAttend Pro</CardTitle>
-          <CardDescription className="font-body">Create your account to start managing attendance</CardDescription>
-        </CardHeader>
-        <form onSubmit={handleSubmit}>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label>I am a...</Label>
-              <RadioGroup value={role} onValueChange={(v: any) => setRole(v)} className="flex gap-4">
-                <div className="flex items-center space-x-2">
-                  <RadioGroupItem value="student" id="student" />
-                  <Label htmlFor="student" className="cursor-pointer">Student</Label>
+    <div className="min-h-screen flex flex-col lg:flex-row bg-background">
+      {/* Left side: Hero Image (visible on desktop) */}
+      <div className="hidden lg:flex lg:w-1/2 relative bg-primary">
+        <Image
+          src={authBg}
+          alt="ScanAttend Pro Registration"
+          fill
+          className="object-cover opacity-80"
+          priority
+          data-ai-hint="academic study"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-primary/80 to-transparent flex items-end p-16">
+          <div className="max-w-md text-white">
+            <h1 className="text-5xl font-headline font-bold mb-6">Join the Network</h1>
+            <p className="text-xl font-body opacity-90">Start your journey with ScanAttend Pro and experience modern attendance management.</p>
+          </div>
+        </div>
+      </div>
+
+      {/* Right side: Signup Form */}
+      <div className="w-full lg:w-1/2 flex items-center justify-center p-6 sm:p-12 lg:p-24 overflow-y-auto">
+        <div className="w-full max-w-md space-y-8 my-auto">
+          <div className="text-center lg:text-left">
+            <h2 className="text-3xl font-headline font-bold text-primary">Create Your Account</h2>
+            <p className="text-muted-foreground mt-2 font-body">Choose your role and provide your academic details</p>
+          </div>
+
+          <Card className="shadow-2xl border-none">
+            <form onSubmit={handleSubmit}>
+              <CardContent className="space-y-6 pt-8">
+                <div className="space-y-3">
+                  <Label className="text-primary font-bold">I am registering as a...</Label>
+                  <RadioGroup value={role} onValueChange={(v: any) => setRole(v)} className="flex gap-6">
+                    <div className="flex items-center space-x-2 bg-accent/10 p-2 rounded-md hover:bg-accent/20 transition-colors">
+                      <RadioGroupItem value="student" id="student" />
+                      <Label htmlFor="student" className="cursor-pointer font-bold">Student</Label>
+                    </div>
+                    <div className="flex items-center space-x-2 bg-accent/10 p-2 rounded-md hover:bg-accent/20 transition-colors">
+                      <RadioGroupItem value="lecturer" id="lecturer" />
+                      <Label htmlFor="lecturer" className="cursor-pointer font-bold">Lecturer</Label>
+                    </div>
+                  </RadioGroup>
                 </div>
-                <div className="flex items-center space-x-2">
-                  <RadioGroupItem value="lecturer" id="lecturer" />
-                  <Label htmlFor="lecturer" className="cursor-pointer">Lecturer</Label>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="firstName">First Name</Label>
+                    <Input id="firstName" name="firstName" placeholder="John" required />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="lastName">Last Name</Label>
+                    <Input id="lastName" name="lastName" placeholder="Doe" required />
+                  </div>
                 </div>
-              </RadioGroup>
-            </div>
 
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="firstName">First Name</Label>
-                <Input id="firstName" name="firstName" placeholder="John" required />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="lastName">Last Name</Label>
-                <Input id="lastName" name="lastName" placeholder="Doe" required />
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input id="email" name="email" type="email" placeholder="john@university.edu" required />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="dept">Department</Label>
-              <Select name="dept" required>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select Department" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="cs">Computer Science</SelectItem>
-                  <SelectItem value="eng">Engineering</SelectItem>
-                  <SelectItem value="bus">Business Administration</SelectItem>
-                  <SelectItem value="med">Medicine</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            {role === "student" && (
-              <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="level">Level</Label>
-                  <Select name="level" required>
+                  <Label htmlFor="email">Email</Label>
+                  <Input id="email" name="email" type="email" placeholder="john@university.edu" required />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="dept">Department</Label>
+                  <Select name="dept" required>
                     <SelectTrigger>
-                      <SelectValue placeholder="Select Level" />
+                      <SelectValue placeholder="Select Department" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="100">100 Level</SelectItem>
-                      <SelectItem value="200">200 Level</SelectItem>
-                      <SelectItem value="300">300 Level</SelectItem>
-                      <SelectItem value="400">400 Level</SelectItem>
+                      <SelectItem value="cs">Computer Science</SelectItem>
+                      <SelectItem value="eng">Engineering</SelectItem>
+                      <SelectItem value="bus">Business Administration</SelectItem>
+                      <SelectItem value="med">Medicine</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="semester">Semester</Label>
-                  <Select name="semester" required>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select Semester" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="1">First Semester</SelectItem>
-                      <SelectItem value="2">Second Semester</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-            )}
 
-            <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
-              <Input id="password" name="password" type="password" required />
-            </div>
-          </CardContent>
-          <CardFooter className="flex flex-col space-y-4">
-            <Button type="submit" className="w-full bg-primary" disabled={loading}>
-              {loading ? "Creating Account..." : "Create Account"}
-            </Button>
-            <div className="text-center text-sm text-muted-foreground">
-              Already have an account?{" "}
-              <Link href="/login" className="text-primary font-bold hover:underline">
-                Log In
-              </Link>
-            </div>
-          </CardFooter>
-        </form>
-      </Card>
+                {role === "student" && (
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="level">Level</Label>
+                      <Select name="level" required>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Level" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="100">100 Level</SelectItem>
+                          <SelectItem value="200">200 Level</SelectItem>
+                          <SelectItem value="300">300 Level</SelectItem>
+                          <SelectItem value="400">400 Level</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="semester">Semester</Label>
+                      <Select name="semester" required>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Semester" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="1">First</SelectItem>
+                          <SelectItem value="2">Second</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                )}
+
+                <div className="space-y-2">
+                  <Label htmlFor="password">Password</Label>
+                  <Input id="password" name="password" type="password" required />
+                </div>
+              </CardContent>
+              <CardFooter className="flex flex-col space-y-4 pb-8">
+                <Button type="submit" className="w-full h-12 text-lg" disabled={loading}>
+                  {loading ? "Creating Account..." : "Create Account"}
+                </Button>
+                <div className="text-center text-sm text-muted-foreground">
+                  Already registered?{" "}
+                  <Link href="/" className="text-primary font-bold hover:underline">
+                    Sign In
+                  </Link>
+                </div>
+              </CardFooter>
+            </form>
+          </Card>
+        </div>
+      </div>
     </div>
   );
 }

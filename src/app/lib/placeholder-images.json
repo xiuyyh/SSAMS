@@ -1,0 +1,22 @@
+{
+  "placeholderImages": [
+    {
+      "id": "hero-bg",
+      "description": "Abstract blue background for hero section",
+      "imageUrl": "https://picsum.photos/seed/scanattend-hero/1200/800",
+      "imageHint": "abstract blue"
+    },
+    {
+      "id": "app-mockup",
+      "description": "Smartphone showing a QR code",
+      "imageUrl": "https://picsum.photos/seed/qrcode-mock/600/400",
+      "imageHint": "qr code smartphone"
+    },
+    {
+      "id": "auth-bg",
+      "description": "Professional academic background for auth pages",
+      "imageUrl": "https://assets.grok.com/users/249c0e87-d9f7-424e-8483-ffc296ce1853/generated/39fd1465-24c6-470c-bc9d-6a635d3c4715/image.jpg",
+      "imageHint": "academic study"
+    }
+  ]
+}
