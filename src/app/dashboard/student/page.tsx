@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useEffect, useRef } from "react";
@@ -25,6 +24,7 @@ export default function StudentDashboard() {
   const router = useRouter();
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const lastDetectedCode = useRef<string | null>(null);
   
   const [isMarking, setIsMarking] = useState(false);
   const [sessionToken, setSessionToken] = useState("");
@@ -82,7 +82,9 @@ export default function StudentDashboard() {
               inversionAttempts: "dontInvert",
             });
             
-            if (code && code.data && code.data !== sessionToken) {
+            // Fix: Check against ref to prevent toast flooding
+            if (code && code.data && code.data !== lastDetectedCode.current) {
+              lastDetectedCode.current = code.data;
               setSessionToken(code.data);
               toast({
                 title: "Code Detected",
@@ -122,6 +124,8 @@ export default function StudentDashboard() {
         videoRef.current.srcObject = null;
       }
       cancelAnimationFrame(animationFrameId);
+      // Reset detection state when camera closes
+      lastDetectedCode.current = null;
     }
 
     return () => {
@@ -175,6 +179,7 @@ export default function StudentDashboard() {
         description: "You have been marked present.",
       });
       setSessionToken("");
+      lastDetectedCode.current = null;
       setIsCameraOpened(false);
     } catch (error: any) {
       toast({
@@ -269,7 +274,10 @@ export default function StudentDashboard() {
 
                     <div className="w-full space-y-2">
                       <Label htmlFor="token" className="text-xs text-muted-foreground uppercase text-center block">Manual Entry</Label>
-                      <Input id="token" placeholder="Enter Token" className="text-center font-mono h-12" value={sessionToken} onChange={(e) => setSessionToken(e.target.value)} required />
+                      <Input id="token" placeholder="Enter Token" className="text-center font-mono h-12" value={sessionToken} onChange={(e) => {
+                        setSessionToken(e.target.value);
+                        lastDetectedCode.current = e.target.value;
+                      }} required />
                     </div>
                   </div>
                   <DialogFooter>

@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState } from "react";
@@ -8,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Users, Calendar, QrCode as QrIcon, BarChart3, LogOut, Clock, ChevronRight, UserCheck, Edit2, Trash2, Building2 } from "lucide-react";
+import { Plus, Users, Calendar, QrCode as QrIcon, BarChart3, LogOut, Clock, ChevronRight, UserCheck, Edit2, Trash2, Building2, Timer } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { useAuth, useFirestore, useCollection, useUser, useMemoFirebase } from "@/firebase";
@@ -165,8 +164,9 @@ export default function LecturerDashboard() {
     
     const formData = new FormData(e.currentTarget);
     const topic = formData.get("topic") as string || "General Lecture";
+    const duration = parseInt(formData.get("duration") as string) || 30;
     const qrValue = `${selectedCourseId}-${Date.now()}`;
-    const expiresAt = new Date(Date.now() + 30 * 60000); // 30 mins
+    const expiresAt = new Date(Date.now() + duration * 60000);
 
     addDoc(collection(db, "sessions"), {
       courseId: selectedCourseId,
@@ -412,6 +412,12 @@ export default function LecturerDashboard() {
                         <div className="space-y-2">
                            <Label htmlFor="topic" className="text-white">Session Topic</Label>
                            <Input name="topic" placeholder="e.g. Intro to Algorithms" className="bg-white/10 border-white/20 text-white placeholder:text-white/50" />
+                        </div>
+                        <div className="space-y-2">
+                           <Label htmlFor="duration" className="text-white flex items-center gap-2">
+                             <Timer className="h-4 w-4" /> Duration (Minutes)
+                           </Label>
+                           <Input type="number" name="duration" defaultValue="30" min="5" max="240" className="bg-white/10 border-white/20 text-white placeholder:text-white/50" />
                         </div>
                         <Button type="submit" className="w-full bg-white text-primary hover:bg-secondary">
                           Generate QR Code
