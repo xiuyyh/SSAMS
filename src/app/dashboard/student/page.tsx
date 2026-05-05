@@ -15,6 +15,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth, useFirestore, useCollection, useUser, useDoc, useMemoFirebase } from "@/firebase";
 import { collection, query, where, addDoc, doc, getDocs, limit, orderBy } from "firebase/firestore";
 import { useRouter } from "next/navigation";
+import jsQR from "jsqr";
 
 export default function StudentDashboard() {
   const { toast } = useToast();
@@ -23,6 +24,7 @@ export default function StudentDashboard() {
   const db = useFirestore();
   const router = useRouter();
   const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
   
   const [isMarking, setIsMarking] = useState(false);
   const [sessionToken, setSessionToken] = useState("");
@@ -37,7 +39,6 @@ export default function StudentDashboard() {
 
   const { data: studentProfile, isLoading: profileLoading } = useDoc(studentProfileRef);
 
-  // Broaden the query to fetch all courses in the student's department
   const allDeptCoursesQuery = useMemoFirebase(() => {
     if (!db || !studentProfile?.department) return null;
     return query(
@@ -51,7 +52,6 @@ export default function StudentDashboard() {
 
   const { data: allCourses, isLoading: coursesLoading } = useCollection(allDeptCoursesQuery);
 
-  // Attendance Logs for history tracking
   const attendanceQuery = useMemoFirebase(() => {
     if (!db || !user?.uid) return null;
     return query(
@@ -63,8 +63,38 @@ export default function StudentDashboard() {
 
   const { data: attendanceLogs } = useCollection(attendanceQuery);
 
-  // Camera Permission Effect
+  // Camera Permission and Scanning Loop
   useEffect(() => {
+    let animationFrameId: number;
+
+    const scan = () => {
+      if (videoRef.current && videoRef.current.readyState === videoRef.current.HAVE_ENOUGH_DATA) {
+        const video = videoRef.current;
+        const canvas = canvasRef.current;
+        if (canvas) {
+          const context = canvas.getContext("2d", { willReadFrequently: true });
+          if (context) {
+            canvas.height = video.videoHeight;
+            canvas.width = video.videoWidth;
+            context.drawImage(video, 0, 0, canvas.width, canvas.height);
+            const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
+            const code = jsQR(imageData.data, imageData.width, imageData.height, {
+              inversionAttempts: "dontInvert",
+            });
+            
+            if (code && code.data && code.data !== sessionToken) {
+              setSessionToken(code.data);
+              toast({
+                title: "Code Detected",
+                description: "Session token captured from camera.",
+              });
+            }
+          }
+        }
+      }
+      animationFrameId = requestAnimationFrame(scan);
+    };
+
     if (isCameraOpened) {
       const getCameraPermission = async () => {
         try {
@@ -72,6 +102,7 @@ export default function StudentDashboard() {
           setHasCameraPermission(true);
           if (videoRef.current) {
             videoRef.current.srcObject = stream;
+            animationFrameId = requestAnimationFrame(scan);
           }
         } catch (error) {
           console.error('Error accessing camera:', error);
@@ -79,19 +110,23 @@ export default function StudentDashboard() {
           toast({
             variant: 'destructive',
             title: 'Camera Access Denied',
-            description: 'Please enable camera permissions in your browser settings to use this app.',
+            description: 'Please enable camera permissions in your browser settings.',
           });
         }
       };
       getCameraPermission();
     } else {
-      // Stop camera when closed
       if (videoRef.current && videoRef.current.srcObject) {
         const stream = videoRef.current.srcObject as MediaStream;
         stream.getTracks().forEach(track => track.stop());
         videoRef.current.srcObject = null;
       }
+      cancelAnimationFrame(animationFrameId);
     }
+
+    return () => {
+      cancelAnimationFrame(animationFrameId);
+    };
   }, [isCameraOpened, toast]);
 
   const handleMarkAttendance = async (e: React.FormEvent) => {
@@ -115,7 +150,6 @@ export default function StudentDashboard() {
         throw new Error("This session token has expired.");
       }
 
-      // Check if already marked
       const existingRef = query(
         collection(db, "attendanceRecords"),
         where("studentId", "==", user.uid),
@@ -138,7 +172,7 @@ export default function StudentDashboard() {
 
       toast({
         title: "Attendance Recorded!",
-        description: "You have been marked present for the session.",
+        description: "You have been marked present.",
       });
       setSessionToken("");
       setIsCameraOpened(false);
@@ -168,7 +202,6 @@ export default function StudentDashboard() {
     );
   }
 
-  // Filter courses based on current student profile
   const activeCourses = allCourses?.filter(c => 
     c.level === studentProfile?.level && c.semester === studentProfile?.semester
   ) || [];
@@ -178,7 +211,6 @@ export default function StudentDashboard() {
     const cLevel = parseInt(c.level || "0");
     const sSem = parseInt(studentProfile?.semester || "0");
     const cSem = parseInt(c.semester || "0");
-
     return cLevel < sLevel || (cLevel === sLevel && cSem < sSem);
   }) || [];
 
@@ -200,7 +232,7 @@ export default function StudentDashboard() {
           <div className="flex flex-wrap gap-3">
             <Dialog onOpenChange={(open) => setIsCameraOpened(open)}>
               <DialogTrigger asChild>
-                <Button size="lg" className="bg-primary text-white shadow-xl hover:shadow-2xl transition-all">
+                <Button size="lg" className="bg-primary text-white shadow-xl">
                   <ScanLine className="mr-2 h-5 w-5" /> Mark Attendance
                 </Button>
               </DialogTrigger>
@@ -209,20 +241,13 @@ export default function StudentDashboard() {
                   <DialogHeader>
                     <DialogTitle>Verify Session</DialogTitle>
                     <DialogDescription>
-                      Point your camera at the lecturer's QR code or enter the session token.
+                      Point your camera at the lecturer's QR code.
                     </DialogDescription>
                   </DialogHeader>
                   <div className="py-4 flex flex-col items-center gap-6">
-                    {/* Video Scanner Container */}
                     <div className="w-full aspect-video bg-black rounded-2xl overflow-hidden relative border-2 border-primary/20">
-                      <video 
-                        ref={videoRef} 
-                        className="w-full h-full object-cover" 
-                        autoPlay 
-                        muted 
-                        playsInline
-                      />
-                      {/* Overlay for scan guide */}
+                      <video ref={videoRef} className="w-full h-full object-cover" autoPlay muted playsInline />
+                      <canvas ref={canvasRef} className="hidden" />
                       <div className="absolute inset-0 border-[40px] border-black/40 pointer-events-none flex items-center justify-center">
                          <div className="w-48 h-48 border-2 border-white/80 rounded-lg relative">
                             <div className="absolute top-0 left-0 w-4 h-4 border-t-4 border-l-4 border-primary"></div>
@@ -238,22 +263,13 @@ export default function StudentDashboard() {
                       <Alert variant="destructive">
                         <Camera className="h-4 w-4" />
                         <AlertTitle>Camera Access Required</AlertTitle>
-                        <AlertDescription>
-                          Please allow camera access to use the QR scanner. You can still use manual entry.
-                        </AlertDescription>
+                        <AlertDescription>Please allow camera access.</AlertDescription>
                       </Alert>
                     )}
 
                     <div className="w-full space-y-2">
-                      <Label htmlFor="token" className="text-xs text-muted-foreground uppercase tracking-widest text-center block">Manual Entry</Label>
-                      <Input 
-                        id="token"
-                        placeholder="Enter Token (e.g. CSC101-12345)" 
-                        className="text-center font-mono h-12"
-                        value={sessionToken}
-                        onChange={(e) => setSessionToken(e.target.value)}
-                        required
-                      />
+                      <Label htmlFor="token" className="text-xs text-muted-foreground uppercase text-center block">Manual Entry</Label>
+                      <Input id="token" placeholder="Enter Token" className="text-center font-mono h-12" value={sessionToken} onChange={(e) => setSessionToken(e.target.value)} required />
                     </div>
                   </div>
                   <DialogFooter>
@@ -289,7 +305,7 @@ export default function StudentDashboard() {
                 <Card className="col-span-full py-16 text-center border-dashed">
                   <CardContent className="space-y-4">
                     <BookOpen className="mx-auto h-12 w-12 text-muted-foreground opacity-20" />
-                    <p className="text-muted-foreground font-medium">No courses found for Level {studentProfile?.level}, Semester {studentProfile?.semester}.</p>
+                    <p className="text-muted-foreground font-medium">No courses for Level {studentProfile?.level}.</p>
                   </CardContent>
                 </Card>
               ) : (
@@ -299,19 +315,11 @@ export default function StudentDashboard() {
                     <Card key={course.id} className="group hover:shadow-xl transition-all border-l-4 border-l-primary overflow-hidden">
                       <CardHeader className="pb-4">
                         <div className="flex justify-between items-start">
-                          <Badge className="bg-primary/10 text-primary border-none text-[10px] font-bold uppercase tracking-wider">
-                            Current
-                          </Badge>
-                          <Badge variant="outline" className="text-xs font-mono">
-                            {course.courseCode}
-                          </Badge>
+                          <Badge className="bg-primary/10 text-primary border-none text-[10px] font-bold uppercase tracking-wider">Current</Badge>
+                          <Badge variant="outline" className="text-xs font-mono">{course.courseCode}</Badge>
                         </div>
-                        <CardTitle className="mt-4 font-headline text-xl group-hover:text-primary transition-colors">
-                          {course.name}
-                        </CardTitle>
-                        <CardDescription className="line-clamp-2 min-h-[40px] text-xs">
-                          {course.description || "Core course module for this semester."}
-                        </CardDescription>
+                        <CardTitle className="mt-4 font-headline text-xl group-hover:text-primary">{course.name}</CardTitle>
+                        <CardDescription className="line-clamp-2 min-h-[40px] text-xs">Academic module.</CardDescription>
                       </CardHeader>
                       <CardContent className="pt-0 border-t bg-muted/30 p-4">
                         <div className="flex items-center justify-between text-sm">
@@ -335,7 +343,7 @@ export default function StudentDashboard() {
                 <Card className="col-span-full py-16 text-center border-dashed">
                   <CardContent className="space-y-4">
                     <History className="mx-auto h-12 w-12 text-muted-foreground opacity-20" />
-                    <p className="text-muted-foreground font-medium">No past academic history recorded yet.</p>
+                    <p className="text-muted-foreground font-medium">No past history recorded.</p>
                   </CardContent>
                 </Card>
               ) : (
@@ -345,9 +353,7 @@ export default function StudentDashboard() {
                     <Card key={course.id} className="opacity-80 hover:opacity-100 transition-opacity bg-muted/20">
                       <CardHeader className="pb-4">
                         <div className="flex justify-between items-start">
-                          <Badge variant="secondary" className="text-[10px] font-bold uppercase tracking-wider">
-                            Level {course.level} • S{course.semester}
-                          </Badge>
+                          <Badge variant="secondary" className="text-[10px] font-bold uppercase tracking-wider">Level {course.level} • S{course.semester}</Badge>
                           <span className="text-xs font-mono text-muted-foreground">{course.courseCode}</span>
                         </div>
                         <CardTitle className="mt-4 font-headline text-lg">{course.name}</CardTitle>
@@ -394,16 +400,14 @@ export default function StudentDashboard() {
                               </div>
                             </div>
                           </div>
-                          <Badge className="bg-green-100 text-green-700 hover:bg-green-100 border-none shadow-none text-[10px] font-bold uppercase">
-                            {log.status}
-                          </Badge>
+                          <Badge className="bg-green-100 text-green-700 border-none shadow-none text-[10px] font-bold uppercase">{log.status}</Badge>
                         </div>
                       )
                     })
                   ) : (
                     <div className="p-20 text-center flex flex-col items-center gap-3">
                        <CheckCircle2 className="h-12 w-12 text-muted-foreground/20" />
-                       <p className="text-muted-foreground font-medium italic">You haven't marked attendance for any sessions yet.</p>
+                       <p className="text-muted-foreground font-medium italic">No sessions recorded yet.</p>
                     </div>
                   )}
                 </div>

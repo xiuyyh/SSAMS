@@ -17,6 +17,7 @@ import { useRouter } from "next/navigation";
 import { useToast } from "@/hooks/use-toast";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { QRCodeSVG } from 'qrcode.react';
 
 export default function LecturerDashboard() {
   const { user } = useUser();
@@ -33,7 +34,7 @@ export default function LecturerDashboard() {
   const [editingCourse, setEditingCourse] = useState<any>(null);
   const [editingDept, setEditingDept] = useState<any>(null);
 
-  // Departments Query: List departments created by this lecturer
+  // Departments Query
   const departmentsQuery = useMemoFirebase(() => {
     if (!db || !user?.uid) return null;
     return query(
@@ -45,7 +46,7 @@ export default function LecturerDashboard() {
 
   const { data: departments, isLoading: deptsLoading } = useCollection(departmentsQuery);
 
-  // Courses Query: List courses owned by this lecturer
+  // Courses Query
   const coursesQuery = useMemoFirebase(() => {
     if (!db || !user?.uid) return null;
     return query(
@@ -57,7 +58,7 @@ export default function LecturerDashboard() {
 
   const { data: courses, isLoading: coursesLoading } = useCollection(coursesQuery);
 
-  // Sessions Query: List all sessions for the selected course
+  // Sessions Query
   const sessionsQuery = useMemoFirebase(() => {
     if (!db || !selectedCourseId) return null;
     return query(
@@ -69,7 +70,7 @@ export default function LecturerDashboard() {
 
   const { data: sessions } = useCollection(sessionsQuery);
 
-  // Attendance Records for the currently viewed session
+  // Attendance Records Query
   const attendanceQuery = useMemoFirebase(() => {
     if (!db || !viewingSessionId) return null;
     return query(
@@ -81,7 +82,6 @@ export default function LecturerDashboard() {
 
   const { data: attendanceList } = useCollection(attendanceQuery);
 
-  // Course Handlers
   const handleCreateCourse = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!user?.uid || !db) return;
@@ -128,7 +128,6 @@ export default function LecturerDashboard() {
     toast({ title: "Course deleted" });
   };
 
-  // Department Handlers
   const handleCreateDept = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!user?.uid || !db) return;
@@ -420,8 +419,8 @@ export default function LecturerDashboard() {
                       </form>
                     ) : (
                       <div className="p-4 bg-white rounded-lg flex flex-col items-center gap-4 animate-in zoom-in duration-300">
-                        <div className="w-full aspect-square bg-gray-50 flex items-center justify-center border-2 border-primary rounded-md p-4">
-                           <QrIcon className="h-full w-full text-primary" />
+                        <div className="w-full aspect-square bg-white flex items-center justify-center border-2 border-primary rounded-md p-4">
+                           <QRCodeSVG value={newSessionData.qrCodeValue} size={256} className="w-full h-full" />
                         </div>
                         <div className="text-center">
                            <p className="text-xs font-bold text-primary mb-1 uppercase">Session Token</p>
