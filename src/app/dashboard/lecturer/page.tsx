@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Users, Calendar, QrCode as QrIcon, BarChart3, LogOut, Clock, ChevronRight, UserCheck, Edit2, Trash2, Building2, Timer } from "lucide-react";
+import { Plus, Users, Calendar, QrCode as QrIcon, BarChart3, LogOut, Clock, ChevronRight, UserCheck, Edit2, Trash2, Building2, Timer, Maximize2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { useAuth, useFirestore, useCollection, useUser, useMemoFirebase } from "@/firebase";
@@ -33,7 +33,7 @@ export default function LecturerDashboard() {
   const [editingCourse, setEditingCourse] = useState<any>(null);
   const [editingDept, setEditingDept] = useState<any>(null);
 
-  // Departments Query
+  // Departments Query: Only show departments created by this lecturer
   const departmentsQuery = useMemoFirebase(() => {
     if (!db || !user?.uid) return null;
     return query(
@@ -458,54 +458,76 @@ export default function LecturerDashboard() {
                       {sessions?.length === 0 ? (
                         <p className="text-muted-foreground text-sm italic py-10 text-center">No sessions launched for this course yet.</p>
                       ) : (
-                        sessions?.map((session) => (
-                          <div key={session.id} className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/30 transition-colors">
-                            <div className="flex items-center gap-4">
-                              <div className="p-2 bg-primary/10 rounded-full">
-                                <Clock className="h-4 w-4 text-primary" />
+                        sessions?.map((session) => {
+                          const isActive = new Date(session.qrCodeExpiresAt) > new Date();
+                          return (
+                            <div key={session.id} className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/30 transition-colors">
+                              <div className="flex items-center gap-4">
+                                <div className={`p-2 rounded-full ${isActive ? 'bg-green-100 text-green-700' : 'bg-primary/10 text-primary'}`}>
+                                  {isActive ? <QrIcon className="h-4 w-4" /> : <Clock className="h-4 w-4" />}
+                                </div>
+                                <div>
+                                  <div className="flex items-center gap-2">
+                                    <p className="font-bold text-sm">{session.topic}</p>
+                                    {isActive && <Badge className="text-[8px] h-4 bg-green-500 hover:bg-green-600">ACTIVE</Badge>}
+                                  </div>
+                                  <p className="text-xs text-muted-foreground">{new Date(session.sessionDate).toLocaleDateString()} • {new Date(session.sessionDate).toLocaleTimeString()}</p>
+                                </div>
                               </div>
-                              <div>
-                                <p className="font-bold text-sm">{session.topic}</p>
-                                <p className="text-xs text-muted-foreground">{new Date(session.sessionDate).toLocaleDateString()} • {new Date(session.sessionDate).toLocaleTimeString()}</p>
+                              <div className="flex gap-2">
+                                {isActive && (
+                                  <Button 
+                                    variant="outline" 
+                                    size="sm" 
+                                    className="border-green-200 text-green-700 hover:bg-green-50"
+                                    onClick={() => setNewSessionData({ 
+                                      qrCodeValue: session.qrCodeValue, 
+                                      expiresAt: session.qrCodeExpiresAt, 
+                                      topic: session.topic 
+                                    })}
+                                  >
+                                    <Maximize2 className="h-3 w-3 mr-1" /> Reopen QR
+                                  </Button>
+                                )}
+                                <Dialog>
+                                  <DialogTrigger asChild>
+                                    <Button variant="outline" size="sm" onClick={() => setViewingSessionId(session.id)}>View Logs</Button>
+                                  </DialogTrigger>
+                                  <DialogContent className="max-w-2xl">
+                                    <DialogHeader>
+                                      <DialogTitle>Attendance Log: {session.topic}</DialogTitle>
+                                      <DialogDescription>Student participation for this specific session.</DialogDescription>
+                                    </DialogHeader>
+                                    <ScrollArea className="max-h-[60vh] mt-4 pr-4">
+                                      <div className="space-y-2">
+                                        {!attendanceList || attendanceList.length === 0 ? (
+                                          <p className="text-center py-12 text-muted-foreground italic">No students recorded yet.</p>
+                                        ) : (
+                                          attendanceList.map((record) => (
+                                            <div key={record.id} className="flex items-center justify-between p-3 border rounded-md bg-white">
+                                              <div className="flex items-center gap-3">
+                                                <div className="p-2 bg-green-50 rounded-full">
+                                                  <UserCheck className="h-4 w-4 text-green-600" />
+                                                </div>
+                                                <div>
+                                                  <p className="font-bold text-sm">{record.studentName || 'Student'}</p>
+                                                  <p className="text-[10px] text-muted-foreground">{record.studentId}</p>
+                                                </div>
+                                              </div>
+                                              <Badge variant="outline" className="text-[10px] font-mono">
+                                                {new Date(record.timestamp).toLocaleTimeString()}
+                                              </Badge>
+                                            </div>
+                                          ))
+                                        )}
+                                      </div>
+                                    </ScrollArea>
+                                  </DialogContent>
+                                </Dialog>
                               </div>
                             </div>
-                            <Dialog>
-                              <DialogTrigger asChild>
-                                <Button variant="outline" size="sm" onClick={() => setViewingSessionId(session.id)}>View Logs</Button>
-                              </DialogTrigger>
-                              <DialogContent className="max-w-2xl">
-                                <DialogHeader>
-                                  <DialogTitle>Attendance Log: {session.topic}</DialogTitle>
-                                  <DialogDescription>Student participation for this specific session.</DialogDescription>
-                                </DialogHeader>
-                                <ScrollArea className="max-h-[60vh] mt-4 pr-4">
-                                  <div className="space-y-2">
-                                    {!attendanceList || attendanceList.length === 0 ? (
-                                      <p className="text-center py-12 text-muted-foreground italic">No students recorded yet.</p>
-                                    ) : (
-                                      attendanceList.map((record) => (
-                                        <div key={record.id} className="flex items-center justify-between p-3 border rounded-md bg-white">
-                                          <div className="flex items-center gap-3">
-                                            <div className="p-2 bg-green-50 rounded-full">
-                                              <UserCheck className="h-4 w-4 text-green-600" />
-                                            </div>
-                                            <div>
-                                              <p className="font-bold text-sm">{record.studentName || 'Student'}</p>
-                                              <p className="text-[10px] text-muted-foreground">{record.studentId}</p>
-                                            </div>
-                                          </div>
-                                          <Badge variant="outline" className="text-[10px] font-mono">
-                                            {new Date(record.timestamp).toLocaleTimeString()}
-                                          </Badge>
-                                        </div>
-                                      ))
-                                    )}
-                                  </div>
-                                </ScrollArea>
-                              </DialogContent>
-                            </Dialog>
-                          </div>
-                        ))
+                          );
+                        })
                       )}
                     </div>
                   </CardContent>

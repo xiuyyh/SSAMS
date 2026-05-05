@@ -82,7 +82,7 @@ export default function StudentDashboard() {
               inversionAttempts: "dontInvert",
             });
             
-            // Fix: Check against ref to prevent toast flooding
+            // Check against ref to prevent toast flooding
             if (code && code.data && code.data !== lastDetectedCode.current) {
               lastDetectedCode.current = code.data;
               setSessionToken(code.data);
