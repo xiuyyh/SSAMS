@@ -28,13 +28,13 @@ export default function LecturerDashboard() {
 
   // Courses Query with strict server-side filtering and sorting
   const coursesQuery = useMemoFirebase(() => {
-    if (!db || !user) return null;
+    if (!db || !user?.uid) return null;
     return query(
       collection(db, "courses"), 
       where("lecturerId", "==", user.uid),
       orderBy("name", "asc")
     );
-  }, [db, user]);
+  }, [db, user?.uid]);
 
   const { data: courses, isLoading: coursesLoading } = useCollection(coursesQuery);
 
@@ -51,7 +51,7 @@ export default function LecturerDashboard() {
 
   const handleCreateCourse = async (e: any) => {
     e.preventDefault();
-    if (!user) return;
+    if (!user?.uid || !db) return;
     const formData = new FormData(e.currentTarget);
     const courseName = formData.get("name") as string;
     const level = formData.get("level") as string;
@@ -76,7 +76,7 @@ export default function LecturerDashboard() {
 
   const handleGenerateSession = async (e: any) => {
     e.preventDefault();
-    if (!selectedCourseId || !user) return;
+    if (!selectedCourseId || !user?.uid || !db) return;
     setIsGeneratingQr(true);
     
     const formData = new FormData(e.currentTarget);

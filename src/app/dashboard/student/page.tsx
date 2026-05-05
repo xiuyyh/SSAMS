@@ -22,15 +22,16 @@ export default function StudentDashboard() {
   const [sessionToken, setSessionToken] = useState("");
 
   const studentDocRef = useMemoFirebase(() => {
-    if (!db || !user) return null;
+    if (!db || !user?.uid) return null;
     return doc(db, "students", user.uid);
-  }, [db, user]);
+  }, [db, user?.uid]);
 
   const { data: studentProfile } = useDoc(studentDocRef);
 
   // Courses Query with strict server-side filtering and sorting
+  // GUARD: Only initiate query if student profile data is fully loaded
   const coursesQuery = useMemoFirebase(() => {
-    if (!db || !studentProfile) return null;
+    if (!db || !studentProfile?.department || !studentProfile?.level || !studentProfile?.semester) return null;
     return query(
       collection(db, "courses"),
       where("department", "==", studentProfile.department),
@@ -38,25 +39,26 @@ export default function StudentDashboard() {
       where("semester", "==", studentProfile.semester),
       orderBy("name", "asc")
     );
-  }, [db, studentProfile]);
+  }, [db, studentProfile?.department, studentProfile?.level, studentProfile?.semester]);
 
   const { data: courses, isLoading: coursesLoading } = useCollection(coursesQuery);
 
   // Attendance Logs Query with collectionGroup and strict server-side sorting
+  // GUARD: Only initiate query if user UID is available
   const attendanceQuery = useMemoFirebase(() => {
-    if (!db || !user) return null;
+    if (!db || !user?.uid) return null;
     return query(
       collectionGroup(db, "attendanceRecords"), 
       where("studentId", "==", user.uid),
       orderBy("timestamp", "desc")
     );
-  }, [db, user]);
+  }, [db, user?.uid]);
 
   const { data: attendanceLogs } = useCollection(attendanceQuery);
 
   const handleMarkAttendance = async (e: any) => {
     e.preventDefault();
-    if (!user || !sessionToken) return;
+    if (!user?.uid || !sessionToken || !db) return;
     setIsScanning(true);
 
     try {
