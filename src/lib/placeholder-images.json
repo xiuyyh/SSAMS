@@ -1,3 +1,16 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "hero-bg",
+      "description": "Abstract blue background for hero section",
+      "imageUrl": "https://picsum.photos/seed/scanattend-hero/1200/800",
+      "imageHint": "abstract blue"
+    },
+    {
+      "id": "app-mockup",
+      "description": "Smartphone showing a QR code",
+      "imageUrl": "https://picsum.photos/seed/qrcode-mock/600/400",
+      "imageHint": "qr code smartphone"
+    }
+  ]
 }
