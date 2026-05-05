@@ -16,7 +16,7 @@ import { useAuth, useFirestore, useCollection, useMemoFirebase } from "@/firebas
 import { createUserWithEmailAndPassword } from "firebase/auth";
 import { doc, setDoc, collection, query, orderBy } from "firebase/firestore";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
-import { UserCircle, GraduationCap } from "lucide-react";
+import { UserCircle, GraduationCap, Loader2 } from "lucide-react";
 
 function SignupForm() {
   const router = useRouter();
@@ -28,7 +28,7 @@ function SignupForm() {
   const [role, setRole] = useState<"student" | "lecturer">("student");
   const [loading, setLoading] = useState(false);
 
-  // Fetch all departments from the system
+  // Fetch all departments from the system for both students and lecturers to join
   const departmentsQuery = useMemoFirebase(() => {
     if (!db) return null;
     return query(collection(db, "departments"), orderBy("name", "asc"));
@@ -98,7 +98,6 @@ function SignupForm() {
 
   return (
     <div className="min-h-screen flex flex-col lg:flex-row bg-background">
-      {/* Left side: Hero Image (visible on desktop) */}
       <div className="hidden lg:flex lg:w-1/2 relative bg-primary">
         {authBg && (
           <Image
@@ -118,7 +117,6 @@ function SignupForm() {
         </div>
       </div>
 
-      {/* Right side: Signup Form */}
       <div className="w-full lg:w-1/2 flex items-center justify-center p-6 sm:p-12 lg:p-24 overflow-y-auto">
         <div className="w-full max-w-md space-y-8 my-auto">
           <div className="text-center lg:text-left">
@@ -174,12 +172,22 @@ function SignupForm() {
                       <SelectValue placeholder={deptsLoading ? "Loading..." : "Select Department"} />
                     </SelectTrigger>
                     <SelectContent>
-                      {departments && departments.length > 0 ? (
-                        departments.map((d) => (
-                          <SelectItem key={d.id} value={d.name}>{d.name}</SelectItem>
-                        ))
+                      {deptsLoading ? (
+                        <div className="flex items-center justify-center p-4">
+                          <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                          <span className="text-sm">Fetching departments...</span>
+                        </div>
                       ) : (
-                        <div className="p-2 text-xs text-muted-foreground italic">No departments active.</div>
+                        departments && departments.length > 0 ? (
+                          departments.map((d) => (
+                            <SelectItem key={d.id} value={d.name}>{d.name}</SelectItem>
+                          ))
+                        ) : (
+                          <div className="p-4 text-center">
+                            <p className="text-xs text-muted-foreground italic mb-2">No departments found.</p>
+                            <p className="text-[10px] text-primary">Note: Departments are created by lecturers.</p>
+                          </div>
+                        )
                       )}
                     </SelectContent>
                   </Select>
@@ -223,7 +231,12 @@ function SignupForm() {
               </CardContent>
               <CardFooter className="flex flex-col space-y-4 pb-8">
                 <Button type="submit" className="w-full h-12 text-lg shadow-lg" disabled={loading}>
-                  {loading ? "Processing..." : "Complete Registration"}
+                  {loading ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Processing...
+                    </>
+                  ) : "Complete Registration"}
                 </Button>
                 
                 <div className="text-center">
