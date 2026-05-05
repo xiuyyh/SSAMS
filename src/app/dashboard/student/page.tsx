@@ -1,14 +1,16 @@
 
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { QrCode as QrIcon, Clock, BookOpen, CheckCircle2, ScanLine, LogOut, GraduationCap, History, LayoutDashboard } from "lucide-react";
+import { QrCode as QrIcon, Clock, BookOpen, CheckCircle2, ScanLine, LogOut, GraduationCap, History, LayoutDashboard, Camera } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth, useFirestore, useCollection, useUser, useDoc, useMemoFirebase } from "@/firebase";
 import { collection, query, where, addDoc, doc, getDocs, limit, orderBy } from "firebase/firestore";
@@ -20,9 +22,13 @@ export default function StudentDashboard() {
   const auth = useAuth();
   const db = useFirestore();
   const router = useRouter();
-  const [isScanning, setIsScanning] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  
+  const [isMarking, setIsMarking] = useState(false);
   const [sessionToken, setSessionToken] = useState("");
   const [activeTab, setActiveTab] = useState("active");
+  const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
+  const [isCameraOpened, setIsCameraOpened] = useState(false);
 
   const studentProfileRef = useMemoFirebase(() => {
     if (!db || !user?.uid) return null;
@@ -32,8 +38,6 @@ export default function StudentDashboard() {
   const { data: studentProfile, isLoading: profileLoading } = useDoc(studentProfileRef);
 
   // Broaden the query to fetch all courses in the student's department
-  // This allows us to separate current vs past courses in the UI.
-  // Required Index: courses (department ASC, level ASC, semester ASC, name ASC)
   const allDeptCoursesQuery = useMemoFirebase(() => {
     if (!db || !studentProfile?.department) return null;
     return query(
@@ -59,10 +63,41 @@ export default function StudentDashboard() {
 
   const { data: attendanceLogs } = useCollection(attendanceQuery);
 
+  // Camera Permission Effect
+  useEffect(() => {
+    if (isCameraOpened) {
+      const getCameraPermission = async () => {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+          setHasCameraPermission(true);
+          if (videoRef.current) {
+            videoRef.current.srcObject = stream;
+          }
+        } catch (error) {
+          console.error('Error accessing camera:', error);
+          setHasCameraPermission(false);
+          toast({
+            variant: 'destructive',
+            title: 'Camera Access Denied',
+            description: 'Please enable camera permissions in your browser settings to use this app.',
+          });
+        }
+      };
+      getCameraPermission();
+    } else {
+      // Stop camera when closed
+      if (videoRef.current && videoRef.current.srcObject) {
+        const stream = videoRef.current.srcObject as MediaStream;
+        stream.getTracks().forEach(track => track.stop());
+        videoRef.current.srcObject = null;
+      }
+    }
+  }, [isCameraOpened, toast]);
+
   const handleMarkAttendance = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user?.uid || !sessionToken || !db || !studentProfile) return;
-    setIsScanning(true);
+    setIsMarking(true);
 
     try {
       const sessionsRef = collection(db, "sessions");
@@ -106,6 +141,7 @@ export default function StudentDashboard() {
         description: "You have been marked present for the session.",
       });
       setSessionToken("");
+      setIsCameraOpened(false);
     } catch (error: any) {
       toast({
         variant: "destructive",
@@ -113,7 +149,7 @@ export default function StudentDashboard() {
         description: error.message,
       });
     } finally {
-      setIsScanning(false);
+      setIsMarking(false);
     }
   };
 
@@ -162,7 +198,7 @@ export default function StudentDashboard() {
             </div>
           </div>
           <div className="flex flex-wrap gap-3">
-            <Dialog>
+            <Dialog onOpenChange={(open) => setIsCameraOpened(open)}>
               <DialogTrigger asChild>
                 <Button size="lg" className="bg-primary text-white shadow-xl hover:shadow-2xl transition-all">
                   <ScanLine className="mr-2 h-5 w-5" /> Mark Attendance
@@ -173,14 +209,41 @@ export default function StudentDashboard() {
                   <DialogHeader>
                     <DialogTitle>Verify Session</DialogTitle>
                     <DialogDescription>
-                      Enter the token provided by your lecturer or scan the session QR code.
+                      Point your camera at the lecturer's QR code or enter the session token.
                     </DialogDescription>
                   </DialogHeader>
-                  <div className="py-8 flex flex-col items-center gap-6">
-                    <div className="w-48 h-48 border-2 border-dashed border-primary rounded-2xl flex items-center justify-center bg-accent/5 relative">
-                      <QrIcon size={60} className="text-primary opacity-30" />
-                      <div className="absolute inset-0 border-2 border-primary/20 animate-pulse rounded-2xl"></div>
+                  <div className="py-4 flex flex-col items-center gap-6">
+                    {/* Video Scanner Container */}
+                    <div className="w-full aspect-video bg-black rounded-2xl overflow-hidden relative border-2 border-primary/20">
+                      <video 
+                        ref={videoRef} 
+                        className="w-full h-full object-cover" 
+                        autoPlay 
+                        muted 
+                        playsInline
+                      />
+                      {/* Overlay for scan guide */}
+                      <div className="absolute inset-0 border-[40px] border-black/40 pointer-events-none flex items-center justify-center">
+                         <div className="w-48 h-48 border-2 border-white/80 rounded-lg relative">
+                            <div className="absolute top-0 left-0 w-4 h-4 border-t-4 border-l-4 border-primary"></div>
+                            <div className="absolute top-0 right-0 w-4 h-4 border-t-4 border-r-4 border-primary"></div>
+                            <div className="absolute bottom-0 left-0 w-4 h-4 border-b-4 border-l-4 border-primary"></div>
+                            <div className="absolute bottom-0 right-0 w-4 h-4 border-b-4 border-r-4 border-primary"></div>
+                            <div className="w-full h-1 bg-primary/40 absolute top-0 animate-bounce"></div>
+                         </div>
+                      </div>
                     </div>
+
+                    {hasCameraPermission === false && (
+                      <Alert variant="destructive">
+                        <Camera className="h-4 w-4" />
+                        <AlertTitle>Camera Access Required</AlertTitle>
+                        <AlertDescription>
+                          Please allow camera access to use the QR scanner. You can still use manual entry.
+                        </AlertDescription>
+                      </Alert>
+                    )}
+
                     <div className="w-full space-y-2">
                       <Label htmlFor="token" className="text-xs text-muted-foreground uppercase tracking-widest text-center block">Manual Entry</Label>
                       <Input 
@@ -194,8 +257,8 @@ export default function StudentDashboard() {
                     </div>
                   </div>
                   <DialogFooter>
-                    <Button type="submit" className="w-full h-12 text-lg" disabled={isScanning}>
-                      {isScanning ? "Verifying..." : "Register Attendance"}
+                    <Button type="submit" className="w-full h-12 text-lg" disabled={isMarking}>
+                      {isMarking ? "Verifying..." : "Register Attendance"}
                     </Button>
                   </DialogFooter>
                 </form>
