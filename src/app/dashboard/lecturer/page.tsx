@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from "react";
@@ -11,7 +12,7 @@ import { Plus, Users, Calendar, QrCode as QrIcon, BarChart3, LogOut, Clock, Chev
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { useAuth, useFirestore, useCollection, useUser, useMemoFirebase } from "@/firebase";
-import { collection, query, where, addDoc, orderBy, doc, getDoc } from "firebase/firestore";
+import { collection, query, where, addDoc, orderBy } from "firebase/firestore";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/hooks/use-toast";
 
@@ -26,7 +27,7 @@ export default function LecturerDashboard() {
   const [activeTab, setActiveTab] = useState("courses");
   const [newSessionData, setNewSessionData] = useState<any>(null);
 
-  // Courses Query with strict server-side filtering and sorting
+  // Courses Query: List courses owned by this lecturer
   const coursesQuery = useMemoFirebase(() => {
     if (!db || !user?.uid) return null;
     return query(
@@ -38,11 +39,12 @@ export default function LecturerDashboard() {
 
   const { data: courses, isLoading: coursesLoading } = useCollection(coursesQuery);
 
-  // Sessions Query with strict server-side filtering and sorting
+  // Sessions Query: List all sessions for the selected course (FLAT STRUCTURE)
   const sessionsQuery = useMemoFirebase(() => {
     if (!db || !selectedCourseId) return null;
     return query(
-      collection(db, `courses/${selectedCourseId}/sessions`),
+      collection(db, "sessions"),
+      where("courseId", "==", selectedCourseId),
       orderBy("sessionDate", "desc")
     );
   }, [db, selectedCourseId]);
@@ -66,7 +68,6 @@ export default function LecturerDashboard() {
         level,
         semester,
         lecturerId: user.uid,
-        studentIds: [],
       });
       toast({ title: "Course created!" });
     } catch (error: any) {
@@ -82,15 +83,14 @@ export default function LecturerDashboard() {
     const formData = new FormData(e.currentTarget);
     const topic = formData.get("topic") as string || "General Lecture";
     const qrValue = `${selectedCourseId}-${Date.now()}`;
-    const expiresAt = new Date(Date.now() + 15 * 60000); // 15 mins
+    const expiresAt = new Date(Date.now() + 30 * 60000); // 30 mins
 
     try {
-      await addDoc(collection(db, `courses/${selectedCourseId}/sessions`), {
+      await addDoc(collection(db, "sessions"), {
         courseId: selectedCourseId,
         sessionDate: new Date().toISOString(),
         topic,
         qrCodeValue: qrValue,
-        qrCodeGeneratedAt: new Date().toISOString(),
         qrCodeExpiresAt: expiresAt.toISOString(),
         lecturerId: user.uid,
       });

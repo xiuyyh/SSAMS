@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from "react";
@@ -9,7 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth, useFirestore, useCollection, useUser, useDoc, useMemoFirebase } from "@/firebase";
-import { collection, query, where, addDoc, doc, getDocs, limit, collectionGroup, orderBy } from "firebase/firestore";
+import { collection, query, where, addDoc, doc, getDocs, limit, orderBy } from "firebase/firestore";
 import { useRouter } from "next/navigation";
 
 export default function StudentDashboard() {
@@ -28,8 +29,7 @@ export default function StudentDashboard() {
 
   const { data: studentProfile } = useDoc(studentDocRef);
 
-  // Courses Query with strict server-side filtering and sorting
-  // GUARD: Only initiate query if student profile data is fully loaded
+  // Courses Query: List courses matching the student's profile
   const coursesQuery = useMemoFirebase(() => {
     if (!db || !studentProfile?.department || !studentProfile?.level || !studentProfile?.semester) return null;
     return query(
@@ -43,12 +43,11 @@ export default function StudentDashboard() {
 
   const { data: courses, isLoading: coursesLoading } = useCollection(coursesQuery);
 
-  // Attendance Logs Query with collectionGroup and strict server-side sorting
-  // GUARD: Only initiate query if user UID is available
+  // Attendance Logs Query: List records for this student (FLAT STRUCTURE)
   const attendanceQuery = useMemoFirebase(() => {
     if (!db || !user?.uid) return null;
     return query(
-      collectionGroup(db, "attendanceRecords"), 
+      collection(db, "attendanceRecords"), 
       where("studentId", "==", user.uid),
       orderBy("timestamp", "desc")
     );
@@ -62,16 +61,12 @@ export default function StudentDashboard() {
     setIsScanning(true);
 
     try {
-      const courseIdFromToken = sessionToken.split('-')[0];
-      if (!courseIdFromToken) throw new Error("Invalid session token format.");
+      const sessionsRef = collection(db, "sessions");
       
-      const sessionsRef = collection(db, `courses/${courseIdFromToken}/sessions`);
-      
-      // Verification query with strict server-side filtering and sorting
+      // Find the session matching the QR token
       const q = query(
         sessionsRef, 
         where("qrCodeValue", "==", sessionToken), 
-        orderBy("sessionDate", "desc"),
         limit(1)
       );
       
@@ -85,13 +80,14 @@ export default function StudentDashboard() {
       const sessionData = sessionDoc.data();
 
       if (new Date(sessionData.qrCodeExpiresAt) < new Date()) {
-        throw new Error("This QR code has expired.");
+        throw new Error("This session token has expired.");
       }
 
-      // Check if already marked
+      // Check for existing record
       const existingRef = query(
-        collection(db, `courses/${courseIdFromToken}/sessions/${sessionDoc.id}/attendanceRecords`),
+        collection(db, "attendanceRecords"),
         where("studentId", "==", user.uid),
+        where("courseSessionId", "==", sessionDoc.id),
         limit(1)
       );
       const existingSnap = await getDocs(existingRef);
@@ -99,18 +95,18 @@ export default function StudentDashboard() {
         throw new Error("You have already marked attendance for this session.");
       }
 
-      await addDoc(collection(db, `courses/${courseIdFromToken}/sessions/${sessionDoc.id}/attendanceRecords`), {
+      // Record attendance in FLAT collection
+      await addDoc(collection(db, "attendanceRecords"), {
         studentId: user.uid,
         courseSessionId: sessionDoc.id,
-        courseId: courseIdFromToken,
+        courseId: sessionData.courseId,
         timestamp: new Date().toISOString(),
         status: "Present",
-        lecturerId: sessionData.lecturerId
       });
 
       toast({
         title: "Attendance Recorded!",
-        description: "You have been marked present for the session.",
+        description: "You have been marked present.",
       });
       setSessionToken("");
     } catch (error: any) {
@@ -201,7 +197,6 @@ export default function StudentDashboard() {
             ) : (
               courses?.map((course) => {
                 const courseAttendance = attendanceLogs?.filter(log => log.courseId === course.id).length || 0;
-                const attendanceRate = courseAttendance > 0 ? 100 : 0;
                 
                 return (
                   <Card key={course.id} className="overflow-hidden hover:shadow-md transition-shadow">
@@ -211,7 +206,7 @@ export default function StudentDashboard() {
                           <BookOpen className="h-5 w-5 text-primary" />
                         </div>
                         <Badge variant="outline" className="text-primary border-primary">
-                          {attendanceRate}% Attendance
+                          {courseAttendance} Sessions Attended
                         </Badge>
                       </div>
                       <CardTitle className="mt-4 font-headline">{course.name}</CardTitle>
@@ -220,21 +215,13 @@ export default function StudentDashboard() {
                     <CardContent className="bg-secondary/20 pt-4">
                       <div className="flex flex-col gap-2">
                         <div className="flex items-center text-sm text-muted-foreground">
-                          <Clock className="mr-2 h-4 w-4" /> Scheduled Sessions
+                          <Clock className="mr-2 h-4 w-4" /> Active Semester
                         </div>
                         <div className="flex items-center text-sm text-muted-foreground">
                           <MapPin className="mr-2 h-4 w-4" /> Academic Building
                         </div>
                       </div>
                     </CardContent>
-                    <CardFooter className="bg-white p-4 border-t">
-                      <div className="w-full bg-muted rounded-full h-2 overflow-hidden">
-                        <div 
-                          className="bg-primary h-full transition-all duration-1000" 
-                          style={{ width: `${attendanceRate}%` }}
-                        />
-                      </div>
-                    </CardFooter>
                   </Card>
                 )
               })
