@@ -27,30 +27,43 @@ export default function StudentDashboard() {
     return doc(db, "students", user.uid);
   }, [db, user?.uid]);
 
-  const { data: studentProfile } = useDoc(studentDocRef);
+  const { data: studentProfile, isLoading: profileLoading } = useDoc(studentProfileRef);
 
   // Courses Query: List courses matching the student's profile
+  // The guard here is crucial: we return null if the profile isn't fully ready.
   const coursesQuery = useMemoFirebase(() => {
-    if (!db || !studentProfile?.department || !studentProfile?.level || !studentProfile?.semester) return null;
-    return query(
-      collection(db, "courses"),
-      where("department", "==", studentProfile.department),
-      where("level", "==", studentProfile.level),
-      where("semester", "==", studentProfile.semester),
-      orderBy("name", "asc")
-    );
-  }, [db, studentProfile?.department, studentProfile?.level, studentProfile?.semester]);
+    if (!db || !studentProfile || !studentProfile.department || !studentProfile.level || !studentProfile.semester) {
+      return null;
+    }
+    
+    try {
+      return query(
+        collection(db, "courses"),
+        where("department", "==", studentProfile.department),
+        where("level", "==", studentProfile.level),
+        where("semester", "==", studentProfile.semester),
+        orderBy("name", "asc")
+      );
+    } catch (e) {
+      return null;
+    }
+  }, [db, studentProfile]);
 
   const { data: courses, isLoading: coursesLoading } = useCollection(coursesQuery);
 
-  // Attendance Logs Query: List records for this student (FLAT STRUCTURE)
+  // Attendance Logs Query: List records for this student
   const attendanceQuery = useMemoFirebase(() => {
     if (!db || !user?.uid) return null;
-    return query(
-      collection(db, "attendanceRecords"), 
-      where("studentId", "==", user.uid),
-      orderBy("timestamp", "desc")
-    );
+    
+    try {
+      return query(
+        collection(db, "attendanceRecords"), 
+        where("studentId", "==", user.uid),
+        orderBy("timestamp", "desc")
+      );
+    } catch (e) {
+      return null;
+    }
   }, [db, user?.uid]);
 
   const { data: attendanceLogs } = useCollection(attendanceQuery);
@@ -63,7 +76,6 @@ export default function StudentDashboard() {
     try {
       const sessionsRef = collection(db, "sessions");
       
-      // Find the session matching the QR token
       const q = query(
         sessionsRef, 
         where("qrCodeValue", "==", sessionToken), 
@@ -83,7 +95,6 @@ export default function StudentDashboard() {
         throw new Error("This session token has expired.");
       }
 
-      // Check for existing record
       const existingRef = query(
         collection(db, "attendanceRecords"),
         where("studentId", "==", user.uid),
@@ -95,7 +106,6 @@ export default function StudentDashboard() {
         throw new Error("You have already marked attendance for this session.");
       }
 
-      // Record attendance in FLAT collection
       await addDoc(collection(db, "attendanceRecords"), {
         studentId: user.uid,
         courseSessionId: sessionDoc.id,
@@ -126,7 +136,14 @@ export default function StudentDashboard() {
     });
   };
 
-  if (coursesLoading) return <div className="flex items-center justify-center min-h-screen">Loading student portal...</div>;
+  if (profileLoading || coursesLoading) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-screen gap-4">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
+        <p className="text-muted-foreground animate-pulse">Loading academic profile...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background p-4 md:p-8">
@@ -167,7 +184,7 @@ export default function StudentDashboard() {
                     <div className="w-full space-y-2">
                       <p className="text-center text-xs text-muted-foreground uppercase tracking-widest">or enter manual token</p>
                       <Input 
-                        placeholder="Enter Token (e.g. COURSEID-12345678)" 
+                        placeholder="Enter Token" 
                         className="text-center font-mono"
                         value={sessionToken}
                         onChange={(e) => setSessionToken(e.target.value)}
@@ -192,8 +209,10 @@ export default function StudentDashboard() {
         <section className="space-y-4">
           <h2 className="text-xl font-headline font-bold">Your Registered Courses</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {courses?.length === 0 ? (
-              <p className="text-muted-foreground italic col-span-full">No courses found for your department and level.</p>
+            {!studentProfile ? (
+              <p className="text-muted-foreground italic col-span-full">Profile information not found.</p>
+            ) : courses?.length === 0 ? (
+              <p className="text-muted-foreground italic col-span-full">No courses found matching your profile ({studentProfile.department}, {studentProfile.level}).</p>
             ) : (
               courses?.map((course) => {
                 const courseAttendance = attendanceLogs?.filter(log => log.courseId === course.id).length || 0;
@@ -215,10 +234,10 @@ export default function StudentDashboard() {
                     <CardContent className="bg-secondary/20 pt-4">
                       <div className="flex flex-col gap-2">
                         <div className="flex items-center text-sm text-muted-foreground">
-                          <Clock className="mr-2 h-4 w-4" /> Active Semester
+                          <Clock className="mr-2 h-4 w-4" /> Academic Period
                         </div>
                         <div className="flex items-center text-sm text-muted-foreground">
-                          <MapPin className="mr-2 h-4 w-4" /> Academic Building
+                          <MapPin className="mr-2 h-4 w-4" /> Official Building
                         </div>
                       </div>
                     </CardContent>

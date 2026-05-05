@@ -30,23 +30,33 @@ export default function LecturerDashboard() {
   // Courses Query: List courses owned by this lecturer
   const coursesQuery = useMemoFirebase(() => {
     if (!db || !user?.uid) return null;
-    return query(
-      collection(db, "courses"), 
-      where("lecturerId", "==", user.uid),
-      orderBy("name", "asc")
-    );
+    
+    try {
+      return query(
+        collection(db, "courses"), 
+        where("lecturerId", "==", user.uid),
+        orderBy("name", "asc")
+      );
+    } catch (e) {
+      return null;
+    }
   }, [db, user?.uid]);
 
   const { data: courses, isLoading: coursesLoading } = useCollection(coursesQuery);
 
-  // Sessions Query: List all sessions for the selected course (FLAT STRUCTURE)
+  // Sessions Query: List all sessions for the selected course
   const sessionsQuery = useMemoFirebase(() => {
     if (!db || !selectedCourseId) return null;
-    return query(
-      collection(db, "sessions"),
-      where("courseId", "==", selectedCourseId),
-      orderBy("sessionDate", "desc")
-    );
+    
+    try {
+      return query(
+        collection(db, "sessions"),
+        where("courseId", "==", selectedCourseId),
+        orderBy("sessionDate", "desc")
+      );
+    } catch (e) {
+      return null;
+    }
   }, [db, selectedCourseId]);
 
   const { data: sessions } = useCollection(sessionsQuery);
@@ -108,7 +118,14 @@ export default function LecturerDashboard() {
     });
   };
 
-  if (coursesLoading) return <div className="flex items-center justify-center min-h-screen">Loading...</div>;
+  if (coursesLoading) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-screen gap-4">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
+        <p className="text-muted-foreground animate-pulse">Loading dashboard...</p>
+      </div>
+    );
+  }
 
   const selectedCourse = courses?.find(c => c.id === selectedCourseId);
 
