@@ -28,7 +28,8 @@ function SignupForm() {
   const [role, setRole] = useState<"student" | "lecturer">("student");
   const [loading, setLoading] = useState(false);
 
-  // Fetch all departments from the system for both students and lecturers to join
+  // Fetch all departments for joining. 
+  // We use public read rules to allow this before login.
   const departmentsQuery = useMemoFirebase(() => {
     if (!db) return null;
     return query(collection(db, "departments"), orderBy("name", "asc"));
@@ -39,7 +40,7 @@ function SignupForm() {
   useEffect(() => {
     const roleParam = searchParams.get("role");
     if (roleParam === "lecturer" || roleParam === "student") {
-      setRole(roleParam);
+      setRole(roleParam as "student" | "lecturer");
     }
   }, [searchParams]);
 
