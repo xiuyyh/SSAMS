@@ -28,6 +28,7 @@ export default function StudentDashboard() {
 
   const { data: studentProfile } = useDoc(studentDocRef);
 
+  // Courses Query with server-side filtering and sorting
   const coursesQuery = useMemoFirebase(() => {
     if (!db || !studentProfile) return null;
     return query(
@@ -41,9 +42,9 @@ export default function StudentDashboard() {
 
   const { data: courses, isLoading: coursesLoading } = useCollection(coursesQuery);
 
+  // Attendance Logs Query with collectionGroup and server-side sorting
   const attendanceQuery = useMemoFirebase(() => {
     if (!db || !user) return null;
-    // Use collectionGroup to find nested attendance records across all courses/sessions
     return query(
       collectionGroup(db, "attendanceRecords"), 
       where("studentId", "==", user.uid),
@@ -61,7 +62,15 @@ export default function StudentDashboard() {
     try {
       const courseIdFromToken = sessionToken.split('-')[0];
       const sessionsRef = collection(db, `courses/${courseIdFromToken}/sessions`);
-      const q = query(sessionsRef, where("qrCodeValue", "==", sessionToken), limit(1));
+      
+      // Verification query with server-side sorting
+      const q = query(
+        sessionsRef, 
+        where("qrCodeValue", "==", sessionToken), 
+        orderBy("sessionDate", "desc"),
+        limit(1)
+      );
+      
       const querySnapshot = await getDocs(q);
 
       if (querySnapshot.empty) {
@@ -81,7 +90,7 @@ export default function StudentDashboard() {
         courseId: courseIdFromToken,
         timestamp: new Date().toISOString(),
         status: "Present",
-        lecturerId: sessionData.lecturerId // Denormalize for easier querying
+        lecturerId: sessionData.lecturerId
       });
 
       toast({
@@ -105,7 +114,7 @@ export default function StudentDashboard() {
     router.push("/");
   };
 
-  if (coursesLoading) return <div className="flex items-center justify-center min-h-screen">Loading...</div>;
+  if (coursesLoading) return <div className="flex items-center justify-center min-h-screen">Loading student portal...</div>;
 
   return (
     <div className="min-h-screen bg-background p-4 md:p-8">
@@ -171,45 +180,49 @@ export default function StudentDashboard() {
         <section className="space-y-4">
           <h2 className="text-xl font-headline font-bold">Your Registered Courses</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {courses?.map((course) => {
-              const courseAttendance = attendanceLogs?.filter(log => log.courseId === course.id).length || 0;
-              const attendanceRate = courseAttendance > 0 ? 100 : 0; // Simple logic for MVP
-              
-              return (
-                <Card key={course.id} className="overflow-hidden hover:shadow-md transition-shadow">
-                  <CardHeader className="bg-white">
-                    <div className="flex justify-between items-start">
-                      <div className="p-2 bg-primary/10 rounded-lg">
-                        <BookOpen className="h-5 w-5 text-primary" />
+            {courses?.length === 0 ? (
+              <p className="text-muted-foreground italic col-span-full">No courses found for your department and level.</p>
+            ) : (
+              courses?.map((course) => {
+                const courseAttendance = attendanceLogs?.filter(log => log.courseId === course.id).length || 0;
+                const attendanceRate = courseAttendance > 0 ? 100 : 0;
+                
+                return (
+                  <Card key={course.id} className="overflow-hidden hover:shadow-md transition-shadow">
+                    <CardHeader className="bg-white">
+                      <div className="flex justify-between items-start">
+                        <div className="p-2 bg-primary/10 rounded-lg">
+                          <BookOpen className="h-5 w-5 text-primary" />
+                        </div>
+                        <Badge variant="outline" className="text-primary border-primary">
+                          {attendanceRate}% Attendance
+                        </Badge>
                       </div>
-                      <Badge variant="outline" className="text-primary border-primary">
-                        {attendanceRate}% Attendance
-                      </Badge>
-                    </div>
-                    <CardTitle className="mt-4 font-headline">{course.name}</CardTitle>
-                    <CardDescription>{course.courseCode}</CardDescription>
-                  </CardHeader>
-                  <CardContent className="bg-secondary/20 pt-4">
-                    <div className="flex flex-col gap-2">
-                      <div className="flex items-center text-sm text-muted-foreground">
-                        <Clock className="mr-2 h-4 w-4" /> Scheduled Sessions
+                      <CardTitle className="mt-4 font-headline">{course.name}</CardTitle>
+                      <CardDescription>{course.courseCode}</CardDescription>
+                    </CardHeader>
+                    <CardContent className="bg-secondary/20 pt-4">
+                      <div className="flex flex-col gap-2">
+                        <div className="flex items-center text-sm text-muted-foreground">
+                          <Clock className="mr-2 h-4 w-4" /> Scheduled Sessions
+                        </div>
+                        <div className="flex items-center text-sm text-muted-foreground">
+                          <MapPin className="mr-2 h-4 w-4" /> Academic Building
+                        </div>
                       </div>
-                      <div className="flex items-center text-sm text-muted-foreground">
-                        <MapPin className="mr-2 h-4 w-4" /> Academic Building
+                    </CardContent>
+                    <CardFooter className="bg-white p-4 border-t">
+                      <div className="w-full bg-muted rounded-full h-2 overflow-hidden">
+                        <div 
+                          className="bg-primary h-full transition-all duration-1000" 
+                          style={{ width: `${attendanceRate}%` }}
+                        />
                       </div>
-                    </div>
-                  </CardContent>
-                  <CardFooter className="bg-white p-4 border-t">
-                    <div className="w-full bg-muted rounded-full h-2 overflow-hidden">
-                      <div 
-                        className="bg-primary h-full transition-all duration-1000" 
-                        style={{ width: `${attendanceRate}%` }}
-                      />
-                    </div>
-                  </CardFooter>
-                </Card>
-              );
-            })}
+                    </CardFooter>
+                  </Card>
+                )
+              })
+            )}
           </div>
         </section>
 
@@ -219,14 +232,14 @@ export default function StudentDashboard() {
             <CardContent className="p-0">
               <div className="divide-y">
                 {attendanceLogs && attendanceLogs.length > 0 ? (
-                  attendanceLogs.map((log, i) => (
+                  attendanceLogs.map((log) => (
                     <div key={log.id} className="p-4 flex items-center justify-between">
                       <div className="flex items-center gap-3">
                         <div className="p-2 bg-green-100 rounded-full">
                           <CheckCircle2 className="h-4 w-4 text-green-600" />
                         </div>
                         <div>
-                          <p className="font-medium text-sm">Course Session Marked</p>
+                          <p className="font-medium text-sm">Attendance Logged</p>
                           <p className="text-xs text-muted-foreground">{new Date(log.timestamp).toLocaleString()}</p>
                         </div>
                       </div>
