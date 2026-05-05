@@ -14,7 +14,7 @@
     },
     {
       "id": "auth-bg",
-      "description": "Professional academic background for auth pages",
+      "description": "Professional academic background for SSAMS authentication pages",
       "imageUrl": "https://i.postimg.cc/C1PtKtsz/image.jpg",
       "imageHint": "academic study"
     }

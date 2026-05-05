@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useEffect } from "react";
@@ -89,7 +88,7 @@ export default function Login() {
         {authBg && (
           <Image
             src={authBg}
-            alt="ScanAttend Pro Academic Environment"
+            alt="SSAMS Academic Environment"
             fill
             className="object-cover opacity-80"
             priority
@@ -98,8 +97,8 @@ export default function Login() {
         )}
         <div className="absolute inset-0 bg-gradient-to-t from-primary/80 to-transparent flex items-end p-16">
           <div className="max-w-md text-white z-10">
-            <h1 className="text-5xl font-headline font-bold mb-6">ScanAttend Pro</h1>
-            <p className="text-xl font-body opacity-90">Digitalizing academic attendance with security and precision.</p>
+            <h1 className="text-5xl font-headline font-bold mb-6">SSAMS</h1>
+            <p className="text-xl font-body opacity-90">Secure Student Attendance Management System.</p>
           </div>
         </div>
       </div>

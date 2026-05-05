@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState } from "react";
@@ -64,7 +63,7 @@ export default function Signup() {
 
       toast({
         title: "Account created successfully",
-        description: `Welcome to ScanAttend Pro as a ${role}.`,
+        description: `Welcome to SSAMS as a ${role}.`,
       });
       router.push(role === "student" ? "/dashboard/student" : "/dashboard/lecturer");
     } catch (error: any) {
@@ -85,7 +84,7 @@ export default function Signup() {
         {authBg && (
           <Image
             src={authBg}
-            alt="ScanAttend Pro Registration"
+            alt="SSAMS Registration"
             fill
             className="object-cover opacity-80"
             priority
@@ -95,7 +94,7 @@ export default function Signup() {
         <div className="absolute inset-0 bg-gradient-to-t from-primary/80 to-transparent flex items-end p-16">
           <div className="max-w-md text-white z-10">
             <h1 className="text-5xl font-headline font-bold mb-6">Join the Network</h1>
-            <p className="text-xl font-body opacity-90">Start your journey with ScanAttend Pro and experience modern attendance management.</p>
+            <p className="text-xl font-body opacity-90">Start your journey with SSAMS and experience modern attendance management.</p>
           </div>
         </div>
       </div>

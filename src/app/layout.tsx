@@ -4,8 +4,8 @@ import { Toaster } from "@/components/ui/toaster";
 import { FirebaseClientProvider } from "@/firebase/client-provider";
 
 export const metadata: Metadata = {
-  title: 'ScanAttend Pro',
-  description: 'Digital Attendance System with QR Codes',
+  title: 'SSAMS',
+  description: 'Secure Student Attendance Management System',
 };
 
 export default function RootLayout({
