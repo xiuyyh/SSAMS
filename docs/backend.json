@@ -1,0 +1,305 @@
+{
+  "entities": {
+    "Lecturer": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Lecturer",
+      "type": "object",
+      "description": "Represents a lecturer in the academic institution, responsible for creating and managing courses.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Lecturer entity."
+        },
+        "name": {
+          "type": "string",
+          "description": "The full name of the lecturer."
+        },
+        "email": {
+          "type": "string",
+          "description": "The email address of the lecturer. Used for identification, not for authentication credentials, which are handled externally.",
+          "format": "email"
+        },
+        "department": {
+          "type": "string",
+          "description": "The academic department the lecturer is associated with."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "email",
+        "department"
+      ]
+    },
+    "Student": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Student",
+      "type": "object",
+      "description": "Represents a student enrolled in the academic institution, accessing courses and marking attendance.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Student entity."
+        },
+        "name": {
+          "type": "string",
+          "description": "The full name of the student."
+        },
+        "email": {
+          "type": "string",
+          "description": "The email address of the student. Used for identification, not for authentication credentials, which are handled externally.",
+          "format": "email"
+        },
+        "department": {
+          "type": "string",
+          "description": "The academic department the student is associated with. Used for course matching."
+        },
+        "level": {
+          "type": "string",
+          "description": "The current academic level or year of the student (e.g., '100 Level', '200 Level'). Used for course matching."
+        },
+        "semester": {
+          "type": "string",
+          "description": "The current academic semester for the student (e.g., 'Fall 2023', 'Spring 2024'). Used for course matching."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "email",
+        "department",
+        "level",
+        "semester"
+      ]
+    },
+    "Course": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Course",
+      "type": "object",
+      "description": "Represents an academic course created and managed by a lecturer.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Course entity."
+        },
+        "name": {
+          "type": "string",
+          "description": "The full name or title of the course."
+        },
+        "courseCode": {
+          "type": "string",
+          "description": "A unique alphanumeric code for the course (e.g., 'CSC101')."
+        },
+        "description": {
+          "type": "string",
+          "description": "A brief description of the course content and objectives."
+        },
+        "department": {
+          "type": "string",
+          "description": "The academic department that offers this course. Used for student access matching."
+        },
+        "level": {
+          "type": "string",
+          "description": "The academic level for which this course is intended (e.g., '100 Level'). Used for student access matching."
+        },
+        "semester": {
+          "type": "string",
+          "description": "The academic semester in which this course is offered (e.g., 'Fall 2023'). Used for student access matching."
+        },
+        "lecturerId": {
+          "type": "string",
+          "description": "Reference to the Lecturer who created and teaches this course. (Relationship: Lecturer 1:N Course)"
+        },
+        "studentIds": {
+          "type": "array",
+          "description": "References to Students who are officially enrolled in this course. (Relationship: Course N:N Student)",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "courseCode",
+        "department",
+        "level",
+        "semester",
+        "lecturerId"
+      ]
+    },
+    "CourseSession": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "CourseSession",
+      "type": "object",
+      "description": "Represents a specific scheduled meeting or class session for a course, for which attendance can be taken.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the CourseSession entity."
+        },
+        "courseId": {
+          "type": "string",
+          "description": "Reference to the Course this session belongs to. (Relationship: Course 1:N CourseSession)"
+        },
+        "sessionDate": {
+          "type": "string",
+          "description": "The date and time when this course session is scheduled to occur.",
+          "format": "date-time"
+        },
+        "topic": {
+          "type": "string",
+          "description": "The topic or subject covered during this specific session. (Optional)"
+        },
+        "qrCodeValue": {
+          "type": "string",
+          "description": "The unique value embedded in the QR code generated for this session, which students scan to mark attendance."
+        },
+        "qrCodeGeneratedAt": {
+          "type": "string",
+          "description": "The timestamp when the QR code for this session was generated by the lecturer.",
+          "format": "date-time"
+        },
+        "qrCodeExpiresAt": {
+          "type": "string",
+          "description": "The timestamp when the generated QR code for this session will expire and become invalid for attendance.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "courseId",
+        "sessionDate",
+        "qrCodeValue",
+        "qrCodeGeneratedAt",
+        "qrCodeExpiresAt"
+      ]
+    },
+    "AttendanceRecord": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "AttendanceRecord",
+      "type": "object",
+      "description": "Records a student's attendance status for a specific course session.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the AttendanceRecord entity."
+        },
+        "studentId": {
+          "type": "string",
+          "description": "Reference to the Student who marked attendance. (Relationship: Student 1:N AttendanceRecord)"
+        },
+        "courseSessionId": {
+          "type": "string",
+          "description": "Reference to the CourseSession for which attendance was marked. (Relationship: CourseSession 1:N AttendanceRecord)"
+        },
+        "courseId": {
+          "type": "string",
+          "description": "Reference to the Course for which attendance was marked. (Relationship: Course 1:N AttendanceRecord). Included for easier querying and context."
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "The exact date and time when the attendance was recorded by the student.",
+          "format": "date-time"
+        },
+        "status": {
+          "type": "string",
+          "description": "The attendance status for the student in this session (e.g., 'Present', 'Absent', 'Late', 'Excused')."
+        }
+      },
+      "required": [
+        "id",
+        "studentId",
+        "courseSessionId",
+        "courseId",
+        "timestamp",
+        "status"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/lecturers/{lecturerId}",
+        "definition": {
+          "entityName": "Lecturer",
+          "schema": {
+            "$ref": "#/backend/entities/Lecturer"
+          },
+          "description": "Stores individual lecturer profiles. The document ID (`lecturerId`) corresponds to the Firebase Authentication UID of the lecturer. Only the authenticated lecturer can read and write their own profile."
+        }
+      },
+      {
+        "path": "/students/{studentId}",
+        "definition": {
+          "entityName": "Student",
+          "schema": {
+            "$ref": "#/backend/entities/Student"
+          },
+          "description": "Stores individual student profiles. The document ID (`studentId`) corresponds to the Firebase Authentication UID of the student. Includes 'department', 'level', and 'semester' for course matching. Only the authenticated student can read and write their own profile."
+        }
+      },
+      {
+        "path": "/courses/{courseId}",
+        "definition": {
+          "entityName": "Course",
+          "schema": {
+            "$ref": "#/backend/entities/Course"
+          },
+          "description": "Stores details for each academic course. Includes denormalized 'lecturerId' to directly link to the owning lecturer for authorization independence. Also includes 'department', 'level', 'semester' for student course access matching and 'studentIds' for lecturer roster views."
+        }
+      },
+      {
+        "path": "/courses/{courseId}/sessions/{sessionId}",
+        "definition": {
+          "entityName": "CourseSession",
+          "schema": {
+            "$ref": "#/backend/entities/CourseSession"
+          },
+          "description": "Stores details for specific course sessions. Includes denormalized 'lecturerId', 'department', 'level', and 'semester' from the parent Course for authorization independence and student course access matching. This avoids 'get()' calls on the parent Course document for session access rules.",
+          "params": [
+            {
+              "name": "courseId",
+              "description": "The unique identifier of the parent course."
+            },
+            {
+              "name": "sessionId",
+              "description": "The unique identifier of the course session."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/courses/{courseId}/sessions/{sessionId}/attendanceRecords/{attendanceRecordId}",
+        "definition": {
+          "entityName": "AttendanceRecord",
+          "schema": {
+            "$ref": "#/backend/entities/AttendanceRecord"
+          },
+          "description": "Records student attendance for a specific course session. Includes denormalized 'lecturerId' from the CourseSession for lecturer read access, and 'studentId' for student's own record access. For 'create' operations, security rules will use 'get()' calls to verify student eligibility (from their profile) and QR code validity (from the CourseSession) for robust security.",
+          "params": [
+            {
+              "name": "courseId",
+              "description": "The unique identifier of the parent course."
+            },
+            {
+              "name": "sessionId",
+              "description": "The unique identifier of the parent course session."
+            },
+            {
+              "name": "attendanceRecordId",
+              "description": "The unique identifier for this attendance record."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore data structure for ScanAttend Pro prioritizes Authorization Independence through strategic denormalization and structural segregation, while ensuring secure Query-Aware Permissions (QAPs) for both students and lecturers.\n\n**Authorization Independence:**\n1.  **Lecturers and Students:** Their profiles are stored in dedicated top-level collections (`/lecturers/{lecturerId}` and `/students/{studentId}`). Access is strictly path-based, where `lecturerId` or `studentId` must match `request.auth.uid`. This provides direct, atomic access control for user profiles without hierarchical dependencies.\n2.  **Courses:** Stored in a top-level collection (`/courses/{courseId}`). Each `Course` document denormalizes the `lecturerId` (the owner) directly into the document. This eliminates the need for a `get()` call to a parent lecturer document when checking who can manage a course, allowing atomic course creation/updates.\n3.  **Course Sessions:** Nested under courses (`/courses/{courseId}/sessions/{sessionId}`). Each `CourseSession` document denormalizes `lecturerId`, `department`, `level`, and `semester` from its parent `Course`. This ensures that a lecturer's right to manage a session, and a student's right to view a session, can be checked directly against the session document's fields, removing hierarchical `get()` dependencies to the `Course` document for core authorization.\n4.  **Attendance Records:** Nested under sessions (`/courses/{courseId}/sessions/{sessionId}/attendanceRecords/{attendanceRecordId}`). Each `AttendanceRecord` document denormalizes `lecturerId` (from the session/course) and includes `studentId` (the creator). This allows lecturers to list all attendance for their courses and students to list their own attendance without requiring `get()` calls to parent `CourseSession` or `Course` documents to establish basic ownership or membership for read operations.\n\n**QAPs (Query-Aware Permissions):**\n1.  **Lecturer Course Management:** Lecturers can list and manage *only their own* courses because the `Course` documents contain `lecturerId`. Rules can enforce `resource.data.lecturerId == request.auth.uid` for `list` operations, guaranteeing QAPs by filtering based on an indexed field in the document itself.\n2.  **Student Course Access:** Students can `list` courses that match their academic profile (`department`, `level`, `semester`). The security rules will leverage `get(/students/$(request.auth.uid))` to retrieve the student's own profile attributes and then filter the `/courses` collection based on matching these attributes against the `Course` document's fields. While this involves a `get()` call, it's a `get()` on the *requesting user's own profile*, which is an accepted practice for enriching the request context without introducing hierarchical authorization dependencies that affect data integrity or atomic operations for *other* documents. It enables secure, QAP-compliant `list` operations by filtering based on accessible, indexed fields.\n3.  **Course Session Access:** Similar to courses, lecturers can list/manage *their* sessions using the denormalized `lecturerId`. Students can `list` sessions that match their profile via the denormalized `department`, `level`, `semester` fields in the `CourseSession` documents, using the same `get()` on their own profile for contextual filtering.\n4.  **Attendance Record Management:** Lecturers can `list` all attendance records for *their* courses/sessions by checking the denormalized `lecturerId`. Students can `list` *their own* attendance records by checking `resource.data.studentId == request.auth.uid`. Both scenarios facilitate QAP-compliant list operations.\n\n**Trade-offs for Attendance Record Creation:** For a student to *create* an attendance record, the security rules need to verify not just ownership but also the validity of the QR code (expiry) and the student's enrollment eligibility against the course. To maintain robust security for this critical write operation, and given the strict constraint against `get()` for hierarchical authorization, I've outlined a structure where `get()` calls will be necessary in the `create` rule for `AttendanceRecord` to fetch the `CourseSession` details (QR code value, expiry) and the `Course` details (for student-course matching). This is an intentional deviation from absolute `get()` avoidance for *this specific write context*, justified by the need for strict real-time validation for a sensitive operation, and the general avoidance of `get()` for *ownership-based* authorization. Alternatively, a Cloud Function could handle the `AttendanceRecord` creation to offload complex validation logic and avoid `get()` calls in rules, but this falls outside the scope of Firestore structure definition."
+  }
+}
