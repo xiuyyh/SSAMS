@@ -26,7 +26,7 @@ export default function LecturerDashboard() {
   const [activeTab, setActiveTab] = useState("courses");
   const [newSessionData, setNewSessionData] = useState<any>(null);
 
-  // Courses Query with server-side sorting
+  // Courses Query with strict server-side filtering and sorting
   const coursesQuery = useMemoFirebase(() => {
     if (!db || !user) return null;
     return query(
@@ -38,7 +38,7 @@ export default function LecturerDashboard() {
 
   const { data: courses, isLoading: coursesLoading } = useCollection(coursesQuery);
 
-  // Sessions Query with server-side sorting
+  // Sessions Query with strict server-side filtering and sorting
   const sessionsQuery = useMemoFirebase(() => {
     if (!db || !selectedCourseId) return null;
     return query(

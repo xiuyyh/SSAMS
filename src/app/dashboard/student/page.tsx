@@ -28,7 +28,7 @@ export default function StudentDashboard() {
 
   const { data: studentProfile } = useDoc(studentDocRef);
 
-  // Courses Query with server-side filtering and sorting
+  // Courses Query with strict server-side filtering and sorting
   const coursesQuery = useMemoFirebase(() => {
     if (!db || !studentProfile) return null;
     return query(
@@ -42,7 +42,7 @@ export default function StudentDashboard() {
 
   const { data: courses, isLoading: coursesLoading } = useCollection(coursesQuery);
 
-  // Attendance Logs Query with collectionGroup and server-side sorting
+  // Attendance Logs Query with collectionGroup and strict server-side sorting
   const attendanceQuery = useMemoFirebase(() => {
     if (!db || !user) return null;
     return query(
@@ -61,9 +61,11 @@ export default function StudentDashboard() {
 
     try {
       const courseIdFromToken = sessionToken.split('-')[0];
+      if (!courseIdFromToken) throw new Error("Invalid session token format.");
+      
       const sessionsRef = collection(db, `courses/${courseIdFromToken}/sessions`);
       
-      // Verification query with server-side sorting
+      // Verification query with strict server-side filtering and sorting
       const q = query(
         sessionsRef, 
         where("qrCodeValue", "==", sessionToken), 
@@ -82,6 +84,17 @@ export default function StudentDashboard() {
 
       if (new Date(sessionData.qrCodeExpiresAt) < new Date()) {
         throw new Error("This QR code has expired.");
+      }
+
+      // Check if already marked
+      const existingRef = query(
+        collection(db, `courses/${courseIdFromToken}/sessions/${sessionDoc.id}/attendanceRecords`),
+        where("studentId", "==", user.uid),
+        limit(1)
+      );
+      const existingSnap = await getDocs(existingRef);
+      if (!existingSnap.empty) {
+        throw new Error("You have already marked attendance for this session.");
       }
 
       await addDoc(collection(db, `courses/${courseIdFromToken}/sessions/${sessionDoc.id}/attendanceRecords`), {
@@ -110,8 +123,9 @@ export default function StudentDashboard() {
   };
 
   const handleLogout = () => {
-    auth.signOut();
-    router.push("/");
+    auth.signOut().then(() => {
+      router.push("/");
+    });
   };
 
   if (coursesLoading) return <div className="flex items-center justify-center min-h-screen">Loading student portal...</div>;
