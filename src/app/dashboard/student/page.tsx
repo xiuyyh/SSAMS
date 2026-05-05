@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from "react";
@@ -33,18 +34,13 @@ export default function StudentDashboard() {
     if (!db || !studentProfile || !studentProfile.department || !studentProfile.level || !studentProfile.semester) {
       return null;
     }
-    
-    try {
-      return query(
-        collection(db, "courses"),
-        where("department", "==", studentProfile.department),
-        where("level", "==", studentProfile.level),
-        where("semester", "==", studentProfile.semester),
-        orderBy("name", "asc")
-      );
-    } catch (e) {
-      return null;
-    }
+    return query(
+      collection(db, "courses"),
+      where("department", "==", studentProfile.department),
+      where("level", "==", studentProfile.level),
+      where("semester", "==", studentProfile.semester),
+      orderBy("name", "asc")
+    );
   }, [db, studentProfile]);
 
   const { data: courses, isLoading: coursesLoading } = useCollection(coursesQuery);
@@ -52,23 +48,18 @@ export default function StudentDashboard() {
   // Attendance Logs Query: List records for this student
   const attendanceQuery = useMemoFirebase(() => {
     if (!db || !user?.uid) return null;
-    
-    try {
-      return query(
-        collection(db, "attendanceRecords"), 
-        where("studentId", "==", user.uid),
-        orderBy("timestamp", "desc")
-      );
-    } catch (e) {
-      return null;
-    }
+    return query(
+      collection(db, "attendanceRecords"), 
+      where("studentId", "==", user.uid),
+      orderBy("timestamp", "desc")
+    );
   }, [db, user?.uid]);
 
   const { data: attendanceLogs } = useCollection(attendanceQuery);
 
   const handleMarkAttendance = async (e: any) => {
     e.preventDefault();
-    if (!user?.uid || !sessionToken || !db) return;
+    if (!user?.uid || !sessionToken || !db || !studentProfile) return;
     setIsScanning(true);
 
     try {
@@ -106,6 +97,7 @@ export default function StudentDashboard() {
 
       await addDoc(collection(db, "attendanceRecords"), {
         studentId: user.uid,
+        studentName: studentProfile.name,
         courseSessionId: sessionDoc.id,
         courseId: sessionData.courseId,
         timestamp: new Date().toISOString(),

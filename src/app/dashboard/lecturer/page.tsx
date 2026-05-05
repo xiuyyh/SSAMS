@@ -8,13 +8,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Users, Calendar, QrCode as QrIcon, BarChart3, LogOut, Clock, ChevronRight } from "lucide-react";
+import { Plus, Users, Calendar, QrCode as QrIcon, BarChart3, LogOut, Clock, ChevronRight, UserCheck } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { useAuth, useFirestore, useCollection, useUser, useMemoFirebase } from "@/firebase";
 import { collection, query, where, addDoc, orderBy } from "firebase/firestore";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/hooks/use-toast";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 export default function LecturerDashboard() {
   const { user } = useUser();
@@ -23,6 +24,7 @@ export default function LecturerDashboard() {
   const router = useRouter();
   const { toast } = useToast();
   const [selectedCourseId, setSelectedCourseId] = useState<string | null>(null);
+  const [viewingSessionId, setViewingSessionId] = useState<string | null>(null);
   const [isGeneratingQr, setIsGeneratingQr] = useState(false);
   const [activeTab, setActiveTab] = useState("courses");
   const [newSessionData, setNewSessionData] = useState<any>(null);
@@ -30,16 +32,11 @@ export default function LecturerDashboard() {
   // Courses Query: List courses owned by this lecturer
   const coursesQuery = useMemoFirebase(() => {
     if (!db || !user?.uid) return null;
-    
-    try {
-      return query(
-        collection(db, "courses"), 
-        where("lecturerId", "==", user.uid),
-        orderBy("name", "asc")
-      );
-    } catch (e) {
-      return null;
-    }
+    return query(
+      collection(db, "courses"), 
+      where("lecturerId", "==", user.uid),
+      orderBy("name", "asc")
+    );
   }, [db, user?.uid]);
 
   const { data: courses, isLoading: coursesLoading } = useCollection(coursesQuery);
@@ -47,19 +44,26 @@ export default function LecturerDashboard() {
   // Sessions Query: List all sessions for the selected course
   const sessionsQuery = useMemoFirebase(() => {
     if (!db || !selectedCourseId) return null;
-    
-    try {
-      return query(
-        collection(db, "sessions"),
-        where("courseId", "==", selectedCourseId),
-        orderBy("sessionDate", "desc")
-      );
-    } catch (e) {
-      return null;
-    }
+    return query(
+      collection(db, "sessions"),
+      where("courseId", "==", selectedCourseId),
+      orderBy("sessionDate", "desc")
+    );
   }, [db, selectedCourseId]);
 
   const { data: sessions } = useCollection(sessionsQuery);
+
+  // Attendance Records for the currently viewed session
+  const attendanceQuery = useMemoFirebase(() => {
+    if (!db || !viewingSessionId) return null;
+    return query(
+      collection(db, "attendanceRecords"),
+      where("courseSessionId", "==", viewingSessionId),
+      orderBy("timestamp", "desc")
+    );
+  }, [db, viewingSessionId]);
+
+  const { data: attendanceList } = useCollection(attendanceQuery);
 
   const handleCreateCourse = async (e: any) => {
     e.preventDefault();
@@ -166,6 +170,7 @@ export default function LecturerDashboard() {
                           <SelectItem value="cs">Computer Science</SelectItem>
                           <SelectItem value="eng">Engineering</SelectItem>
                           <SelectItem value="bus">Business</SelectItem>
+                          <SelectItem value="med">Medicine</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
@@ -323,7 +328,41 @@ export default function LecturerDashboard() {
                                 <p className="text-xs text-muted-foreground">{new Date(session.sessionDate).toLocaleDateString()} • {new Date(session.sessionDate).toLocaleTimeString()}</p>
                               </div>
                             </div>
-                            <Button variant="outline" size="sm">View Logs</Button>
+                            <Dialog>
+                              <DialogTrigger asChild>
+                                <Button variant="outline" size="sm" onClick={() => setViewingSessionId(session.id)}>View Logs</Button>
+                              </DialogTrigger>
+                              <DialogContent className="max-w-2xl">
+                                <DialogHeader>
+                                  <DialogTitle>Attendance Log: {session.topic}</DialogTitle>
+                                  <DialogDescription>List of students present for this session.</DialogDescription>
+                                </DialogHeader>
+                                <ScrollArea className="max-h-[60vh] mt-4">
+                                  <div className="space-y-2">
+                                    {!attendanceList || attendanceList.length === 0 ? (
+                                      <p className="text-center py-8 text-muted-foreground italic">No students have marked attendance yet.</p>
+                                    ) : (
+                                      attendanceList.map((record) => (
+                                        <div key={record.id} className="flex items-center justify-between p-3 border rounded-md">
+                                          <div className="flex items-center gap-3">
+                                            <div className="p-2 bg-green-50 rounded-full">
+                                              <UserCheck className="h-4 w-4 text-green-600" />
+                                            </div>
+                                            <div>
+                                              <p className="font-bold text-sm">{record.studentName || 'Student Name Unavailable'}</p>
+                                              <p className="text-xs text-muted-foreground">{record.studentId}</p>
+                                            </div>
+                                          </div>
+                                          <Badge variant="outline" className="text-[10px]">
+                                            {new Date(record.timestamp).toLocaleTimeString()}
+                                          </Badge>
+                                        </div>
+                                      ))
+                                    )}
+                                  </div>
+                                </ScrollArea>
+                              </DialogContent>
+                            </Dialog>
                           </div>
                         ))
                       )}

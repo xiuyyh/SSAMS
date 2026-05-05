@@ -182,6 +182,10 @@
           "type": "string",
           "description": "Reference to the Student who marked attendance."
         },
+        "studentName": {
+          "type": "string",
+          "description": "The name of the student who marked attendance."
+        },
         "courseSessionId": {
           "type": "string",
           "description": "Reference to the CourseSession for which attendance was marked."
@@ -203,6 +207,7 @@
       "required": [
         "id",
         "studentId",
+        "studentName",
         "courseSessionId",
         "courseId",
         "timestamp",
