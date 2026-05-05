@@ -64,7 +64,7 @@ export default function Home() {
                   <BookOpen className="h-8 w-8 text-primary" />
                 </div>
                 <h3 className="text-xl font-headline font-bold">Full Oversight</h3>
-                <p className="text-muted-foreground">Lecturers manage their own courses and track student attendance in real-time with AI summaries.</p>
+                <p className="text-muted-foreground">Lecturers manage their own courses and track student attendance in real-time.</p>
               </div>
             </div>
           </div>

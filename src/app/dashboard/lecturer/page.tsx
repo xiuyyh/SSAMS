@@ -1,16 +1,15 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Users, Calendar, QrCode as QrIcon, Settings, BarChart3, ArrowRight } from "lucide-react";
+import { Plus, Users, Calendar, QrCode as QrIcon, BarChart3 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
-import { lecturerAttendanceSummary } from "@/ai/flows/lecturer-attendance-summary";
 
 interface Course {
   id: string;
@@ -27,7 +26,6 @@ export default function LecturerDashboard() {
     { id: "course-456", name: "Operating Systems", dept: "cs", level: "300", semester: "2", studentsCount: 38 },
   ]);
   const [selectedCourseId, setSelectedCourseId] = useState<string | null>(null);
-  const [aiSummary, setAiSummary] = useState<string | null>(null);
   const [isGeneratingQr, setIsGeneratingQr] = useState(false);
   const [activeTab, setActiveTab] = useState("courses");
 
@@ -43,16 +41,6 @@ export default function LecturerDashboard() {
       studentsCount: 0,
     };
     setCourses([...courses, newCourse]);
-  };
-
-  const fetchSummary = async (cid: string) => {
-    setAiSummary("Analyzing attendance data...");
-    try {
-      const res = await lecturerAttendanceSummary({ courseId: cid });
-      setAiSummary(res.summary);
-    } catch (e) {
-      setAiSummary("Failed to generate summary.");
-    }
   };
 
   return (
@@ -148,7 +136,6 @@ export default function LecturerDashboard() {
                         onClick={() => {
                           setSelectedCourseId(course.id);
                           setActiveTab("sessions");
-                          fetchSummary(course.id);
                         }}
                       >
                         Manage Sessions
@@ -195,20 +182,6 @@ export default function LecturerDashboard() {
                           <Button variant="outline" size="sm" className="w-full text-destructive border-destructive" onClick={() => setIsGeneratingQr(false)}>End Session</Button>
                         </div>
                       )}
-                    </CardContent>
-                  </Card>
-                  
-                  <Card>
-                    <CardHeader>
-                      <CardTitle className="text-lg font-headline flex items-center gap-2">
-                        <BarChart3 className="h-5 w-5 text-primary" />
-                        AI Attendance Summary
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      <p className="text-sm leading-relaxed text-muted-foreground italic">
-                        {aiSummary || "Select a course to see insights."}
-                      </p>
                     </CardContent>
                   </Card>
                 </div>
