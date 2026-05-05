@@ -1,73 +1,13 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    /**
-     * CORE PHILOSOPHY:
-     * This ruleset implements a dual-role authorization model (Lecturer and Student) 
-     * optimized for high-performance reads through strategic denormalization.
+    /*
+     * TEST MODE RULES
+     * These rules allow any authenticated user to read and write to any document in the database.
+     * This is useful for rapid prototyping but should be secured before production.
      */
-
-    function isSignedIn() {
-      return request.auth != null;
-    }
-
-    function isOwner(userId) {
-      return isSignedIn() && request.auth.uid == userId;
-    }
-
-    function isExistingOwner(ownerIdField) {
-      return isSignedIn() && resource != null && resource.data[ownerIdField] == request.auth.uid;
-    }
-
-    function getStudentProfile() {
-      return get(/databases/$(database)/documents/students/$(request.auth.uid)).data;
-    }
-
-    function studentMatchesAcademicPath(docData) {
-      return docData.department == getStudentProfile().department && 
-             docData.level == getStudentProfile().level && 
-             docData.semester == getStudentProfile().semester;
-    }
-
-    match /lecturers/{lecturerId} {
-      allow get, list: if isOwner(lecturerId);
-      allow create: if isOwner(lecturerId) && request.resource.data.id == lecturerId;
-      allow update: if isOwner(lecturerId) && request.resource.data.id == resource.data.id;
-      allow delete: if isOwner(lecturerId) && resource != null;
-    }
-
-    match /students/{studentId} {
-      allow get, list: if isOwner(studentId);
-      allow create: if isOwner(studentId) && request.resource.data.id == studentId;
-      allow update: if isOwner(studentId) && request.resource.data.id == resource.data.id;
-      allow delete: if isOwner(studentId) && resource != null;
-    }
-
-    match /courses/{courseId} {
-      allow get, list: if isSignedIn() && (resource.data.lecturerId == request.auth.uid || studentMatchesAcademicPath(resource.data));
-      allow create: if isSignedIn() && request.resource.data.lecturerId == request.auth.uid;
-      allow update: if isExistingOwner("lecturerId") && request.resource.data.lecturerId == resource.data.lecturerId;
-      allow delete: if isExistingOwner("lecturerId");
-
-      match /sessions/{sessionId} {
-        allow get, list: if isSignedIn() && (resource.data.lecturerId == request.auth.uid || studentMatchesAcademicPath(resource.data));
-        allow create: if isSignedIn() && request.resource.data.lecturerId == request.auth.uid;
-        allow update: if isExistingOwner("lecturerId") && request.resource.data.lecturerId == resource.data.lecturerId;
-        allow delete: if isExistingOwner("lecturerId");
-
-        match /attendanceRecords/{attendanceRecordId} {
-          allow get, list: if isSignedIn() && (resource.data.lecturerId == request.auth.uid || resource.data.studentId == request.auth.uid);
-          allow create: if isSignedIn() && request.resource.data.studentId == request.auth.uid;
-          allow update: if isExistingOwner("studentId") && request.resource.data.studentId == resource.data.studentId;
-          allow delete: if isExistingOwner("studentId") || isExistingOwner("lecturerId");
-        }
-      }
-    }
-
-    // Support Collection Group queries for attendance records (Student activity log)
-    match /{path=**}/attendanceRecords/{attendanceRecordId} {
-      allow list: if isSignedIn() && (resource.data.lecturerId == request.auth.uid || resource.data.studentId == request.auth.uid);
+    match /{document=**} {
+      allow read, write: if request.auth != null;
     }
   }
 }
