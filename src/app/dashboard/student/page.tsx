@@ -3,7 +3,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { QrCode as QrIcon, MapPin, Clock, BookOpen, CheckCircle2, ScanLine, LogOut } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -22,7 +22,7 @@ export default function StudentDashboard() {
   const [isScanning, setIsScanning] = useState(false);
   const [sessionToken, setSessionToken] = useState("");
 
-  const studentDocRef = useMemoFirebase(() => {
+  const studentProfileRef = useMemoFirebase(() => {
     if (!db || !user?.uid) return null;
     return doc(db, "students", user.uid);
   }, [db, user?.uid]);
@@ -30,7 +30,6 @@ export default function StudentDashboard() {
   const { data: studentProfile, isLoading: profileLoading } = useDoc(studentProfileRef);
 
   // Courses Query: List courses matching the student's profile
-  // The guard here is crucial: we return null if the profile isn't fully ready.
   const coursesQuery = useMemoFirebase(() => {
     if (!db || !studentProfile || !studentProfile.department || !studentProfile.level || !studentProfile.semester) {
       return null;
@@ -136,7 +135,7 @@ export default function StudentDashboard() {
     });
   };
 
-  if (profileLoading || coursesLoading) {
+  if (profileLoading || (studentProfile && coursesLoading)) {
     return (
       <div className="flex flex-col items-center justify-center min-h-screen gap-4">
         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
@@ -152,7 +151,7 @@ export default function StudentDashboard() {
           <div>
             <h1 className="text-3xl font-headline font-bold text-primary">Student Portal</h1>
             <p className="text-muted-foreground">
-              {studentProfile?.department} • Level {studentProfile?.level} • Semester {studentProfile?.semester}
+              {studentProfile ? `${studentProfile.department} • Level ${studentProfile.level} • Semester ${studentProfile.semester}` : 'Profile incomplete'}
             </p>
           </div>
           <div className="flex gap-2">
@@ -212,7 +211,7 @@ export default function StudentDashboard() {
             {!studentProfile ? (
               <p className="text-muted-foreground italic col-span-full">Profile information not found.</p>
             ) : courses?.length === 0 ? (
-              <p className="text-muted-foreground italic col-span-full">No courses found matching your profile ({studentProfile.department}, {studentProfile.level}).</p>
+              <p className="text-muted-foreground italic col-span-full">No courses found matching your profile.</p>
             ) : (
               courses?.map((course) => {
                 const courseAttendance = attendanceLogs?.filter(log => log.courseId === course.id).length || 0;
@@ -231,16 +230,6 @@ export default function StudentDashboard() {
                       <CardTitle className="mt-4 font-headline">{course.name}</CardTitle>
                       <CardDescription>{course.courseCode}</CardDescription>
                     </CardHeader>
-                    <CardContent className="bg-secondary/20 pt-4">
-                      <div className="flex flex-col gap-2">
-                        <div className="flex items-center text-sm text-muted-foreground">
-                          <Clock className="mr-2 h-4 w-4" /> Academic Period
-                        </div>
-                        <div className="flex items-center text-sm text-muted-foreground">
-                          <MapPin className="mr-2 h-4 w-4" /> Official Building
-                        </div>
-                      </div>
-                    </CardContent>
                   </Card>
                 )
               })
