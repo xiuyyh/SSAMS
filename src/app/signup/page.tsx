@@ -1,7 +1,8 @@
+
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useState, useEffect, Suspense } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
@@ -9,20 +10,30 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth, useFirestore } from "@/firebase";
 import { createUserWithEmailAndPassword } from "firebase/auth";
 import { doc, setDoc } from "firebase/firestore";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
+import { UserCircle, GraduationCap } from "lucide-react";
 
-export default function Signup() {
+function SignupForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { toast } = useToast();
   const auth = useAuth();
   const db = useFirestore();
+  
   const [role, setRole] = useState<"student" | "lecturer">("student");
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    const roleParam = searchParams.get("role");
+    if (roleParam === "lecturer" || roleParam === "student") {
+      setRole(roleParam);
+    }
+  }, [searchParams]);
 
   const authBg = PlaceHolderImages.find(img => img.id === "auth-bg")?.imageUrl;
 
@@ -103,23 +114,31 @@ export default function Signup() {
       <div className="w-full lg:w-1/2 flex items-center justify-center p-6 sm:p-12 lg:p-24 overflow-y-auto">
         <div className="w-full max-w-md space-y-8 my-auto">
           <div className="text-center lg:text-left">
-            <h2 className="text-3xl font-headline font-bold text-primary">Create Your Account</h2>
+            <div className="flex items-center gap-2 mb-2 text-primary font-bold uppercase tracking-wider text-sm justify-center lg:justify-start">
+              {role === "lecturer" ? <UserCircle className="h-5 w-5" /> : <GraduationCap className="h-5 w-5" />}
+              {role === "lecturer" ? "Lecturer Registration" : "Student Registration"}
+            </div>
+            <h2 className="text-4xl font-headline font-bold text-primary">Create Account</h2>
             <p className="text-muted-foreground mt-2 font-body">Choose your role and provide your academic details</p>
           </div>
 
-          <Card className="shadow-2xl border-none">
+          <Card className="shadow-2xl border-none overflow-hidden">
             <form onSubmit={handleSubmit}>
               <CardContent className="space-y-6 pt-8">
                 <div className="space-y-3">
-                  <Label className="text-primary font-bold">I am registering as a...</Label>
-                  <RadioGroup value={role} onValueChange={(v: any) => setRole(v)} className="flex gap-6">
-                    <div className="flex items-center space-x-2 bg-accent/10 p-2 rounded-md hover:bg-accent/20 transition-colors">
+                  <Label className="text-primary font-bold">Registering as:</Label>
+                  <RadioGroup value={role} onValueChange={(v: any) => setRole(v)} className="flex gap-4">
+                    <div className={`flex items-center space-x-2 p-3 rounded-lg border-2 transition-all cursor-pointer ${role === 'student' ? 'border-primary bg-primary/5' : 'border-transparent bg-accent/10'}`}>
                       <RadioGroupItem value="student" id="student" />
-                      <Label htmlFor="student" className="cursor-pointer font-bold">Student</Label>
+                      <Label htmlFor="student" className="cursor-pointer font-bold flex items-center gap-2">
+                        <GraduationCap className="h-4 w-4" /> Student
+                      </Label>
                     </div>
-                    <div className="flex items-center space-x-2 bg-accent/10 p-2 rounded-md hover:bg-accent/20 transition-colors">
+                    <div className={`flex items-center space-x-2 p-3 rounded-lg border-2 transition-all cursor-pointer ${role === 'lecturer' ? 'border-primary bg-primary/5' : 'border-transparent bg-accent/10'}`}>
                       <RadioGroupItem value="lecturer" id="lecturer" />
-                      <Label htmlFor="lecturer" className="cursor-pointer font-bold">Lecturer</Label>
+                      <Label htmlFor="lecturer" className="cursor-pointer font-bold flex items-center gap-2">
+                        <UserCircle className="h-4 w-4" /> Lecturer
+                      </Label>
                     </div>
                   </RadioGroup>
                 </div>
@@ -192,14 +211,27 @@ export default function Signup() {
                 </div>
               </CardContent>
               <CardFooter className="flex flex-col space-y-4 pb-8">
-                <Button type="submit" className="w-full h-12 text-lg" disabled={loading}>
-                  {loading ? "Creating Account..." : "Create Account"}
+                <Button type="submit" className="w-full h-12 text-lg shadow-lg" disabled={loading}>
+                  {loading ? "Creating Account..." : `Register as ${role === 'lecturer' ? 'Lecturer' : 'Student'}`}
                 </Button>
-                <div className="text-center text-sm text-muted-foreground">
-                  Already registered?{" "}
-                  <Link href="/" className="text-primary font-bold hover:underline">
-                    Sign In
-                  </Link>
+                
+                <div className="text-center">
+                  <div className="text-sm text-muted-foreground mb-4">
+                    Already registered?{" "}
+                    <Link href={`/?role=${role}`} className="text-primary font-bold hover:underline">
+                      Sign In
+                    </Link>
+                  </div>
+                  
+                  <div className="pt-4 border-t w-full">
+                    <p className="text-xs text-muted-foreground mb-2">Wrong portal?</p>
+                    <Link 
+                      href={role === "lecturer" ? "/signup?role=student" : "/signup?role=lecturer"} 
+                      className="text-xs text-primary font-bold hover:underline"
+                    >
+                      {role === "lecturer" ? "Switch to Student Registration" : "Switch to Lecturer Registration"}
+                    </Link>
+                  </div>
                 </div>
               </CardFooter>
             </form>
@@ -207,5 +239,13 @@ export default function Signup() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function Signup() {
+  return (
+    <Suspense fallback={<div className="min-h-screen flex items-center justify-center">Loading portal...</div>}>
+      <SignupForm />
+    </Suspense>
   );
 }

@@ -1,29 +1,35 @@
+
 "use client";
 
-import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useState, useEffect, Suspense } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { ShieldCheck } from "lucide-react";
+import { Card, CardContent, CardFooter } from "@/components/ui/card";
+import { ShieldCheck, UserCircle, GraduationCap } from "lucide-react";
 import { useAuth, useFirestore, useUser } from "@/firebase";
 import { signInWithEmailAndPassword } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
 import { useToast } from "@/hooks/use-toast";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 
-export default function Login() {
+function LoginForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const auth = useAuth();
   const db = useFirestore();
   const { user, isUserLoading } = useUser();
   const { toast } = useToast();
+  
   const [loading, setLoading] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+
+  const roleParam = searchParams.get("role") || "student";
+  const isLecturer = roleParam === "lecturer";
 
   const authBg = PlaceHolderImages.find(img => img.id === "auth-bg")?.imageUrl;
 
@@ -107,11 +113,15 @@ export default function Login() {
       <div className="w-full lg:w-1/2 flex items-center justify-center p-6 sm:p-12 lg:p-24">
         <div className="w-full max-w-md space-y-8">
           <div className="flex flex-col items-center text-center lg:items-start lg:text-left mb-8">
-            <h2 className="text-3xl font-headline font-bold text-primary tracking-tight">Welcome Back</h2>
-            <p className="text-muted-foreground mt-2 font-body">Enter your credentials to access your academic dashboard</p>
+            <div className="flex items-center gap-2 mb-2 text-primary font-bold uppercase tracking-wider text-sm">
+              {isLecturer ? <UserCircle className="h-5 w-5" /> : <GraduationCap className="h-5 w-5" />}
+              {isLecturer ? "Lecturer Access" : "Student Access"}
+            </div>
+            <h2 className="text-4xl font-headline font-bold text-primary tracking-tight">Welcome Back</h2>
+            <p className="text-muted-foreground mt-2 font-body">Enter your credentials to access your {isLecturer ? "lecturer" : "student"} dashboard</p>
           </div>
 
-          <Card className="shadow-2xl border-none bg-white">
+          <Card className="shadow-2xl border-none bg-white overflow-hidden">
             <form onSubmit={handleLogin}>
               <CardContent className="space-y-6 pt-8">
                 <div className="space-y-2">
@@ -143,13 +153,26 @@ export default function Login() {
               </CardContent>
               <CardFooter className="flex flex-col space-y-6 pb-8">
                 <Button type="submit" className="w-full h-12 text-lg bg-primary hover:bg-primary/90 transition-all shadow-lg" disabled={loading}>
-                  {loading ? "Verifying..." : "Sign In"}
+                  {loading ? "Verifying..." : `Sign In as ${isLecturer ? "Lecturer" : "Student"}`}
                 </Button>
-                <div className="text-center text-sm text-muted-foreground">
-                  New to the platform?{" "}
-                  <Link href="/signup" className="text-primary font-bold hover:underline">
-                    Create your account
-                  </Link>
+                
+                <div className="flex flex-col gap-4 text-center">
+                  <div className="text-sm text-muted-foreground">
+                    New to the platform?{" "}
+                    <Link href={`/signup?role=${roleParam}`} className="text-primary font-bold hover:underline">
+                      Create account
+                    </Link>
+                  </div>
+                  
+                  <div className="pt-4 border-t">
+                    <p className="text-xs text-muted-foreground mb-2 font-medium">Switch Portal</p>
+                    <Link 
+                      href={isLecturer ? "/?role=student" : "/?role=lecturer"} 
+                      className="text-xs inline-flex items-center gap-2 py-2 px-4 rounded-full bg-accent/10 text-primary font-bold hover:bg-accent/20 transition-colors"
+                    >
+                      {isLecturer ? "Go to Student Login" : "Go to Lecturer Login"}
+                    </Link>
+                  </div>
                 </div>
               </CardFooter>
             </form>
@@ -162,5 +185,13 @@ export default function Login() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function Login() {
+  return (
+    <Suspense fallback={<div className="min-h-screen flex items-center justify-center">Loading portal...</div>}>
+      <LoginForm />
+    </Suspense>
   );
 }
