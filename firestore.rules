@@ -6,24 +6,7 @@ service cloud.firestore {
      * CORE PHILOSOPHY:
      * This ruleset implements a dual-role authorization model (Lecturer and Student) 
      * optimized for high-performance reads through strategic denormalization.
-     * 
-     * DATA STRUCTURE:
-     * - /lecturers and /students: Private top-level profile collections.
-     * - /courses: Top-level collection containing course metadata and enrollment.
-     * - /courses/{id}/sessions: Subcollection for scheduled classes.
-     * - /courses/{id}/sessions/{id}/attendanceRecords: Granular attendance logs.
-     * 
-     * KEY SECURITY DECISIONS:
-     * 1. Path-Based Ownership: User profiles are locked to the user's UID.
-     * 2. Denormalized Authorization: Course management (Lecturers) and Course discovery (Students) 
-     *    rely on fields (lecturerId, department, level, semester) stored directly on the 
-     *    documents to avoid recursive 'get()' calls.
-     * 3. Relational Integrity: On creation, documents must include the correct owner/parent IDs.
-     * 4. Student Accessibility: Students are permitted to read courses and sessions only 
-     *    if the document's academic attributes match their own profile.
      */
-
-    // --- Helper Functions ---
 
     function isSignedIn() {
       return request.auth != null;
@@ -33,30 +16,20 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
-    // Helper to ensure existing document ownership for updates/deletes
     function isExistingOwner(ownerIdField) {
       return isSignedIn() && resource != null && resource.data[ownerIdField] == request.auth.uid;
     }
 
-    // Retrieves the student profile for academic matching
     function getStudentProfile() {
       return get(/databases/$(database)/documents/students/$(request.auth.uid)).data;
     }
 
-    // Checks if the document's academic attributes match the student's profile
     function studentMatchesAcademicPath(docData) {
       return docData.department == getStudentProfile().department && 
              docData.level == getStudentProfile().level && 
              docData.semester == getStudentProfile().semester;
     }
 
-    /**
-     * @description Rules for Lecturer profiles. Only the lecturer can manage their own profile.
-     * @path /lecturers/{lecturerId}
-     * @allow (get, list, create, update, delete) if authenticated user matches lecturerId.
-     * @deny (create) if lecturerId does not match auth.uid.
-     * @principle Ownership: Restricts access to a user's own data tree.
-     */
     match /lecturers/{lecturerId} {
       allow get, list: if isOwner(lecturerId);
       allow create: if isOwner(lecturerId) && request.resource.data.id == lecturerId;
@@ -64,13 +37,6 @@ service cloud.firestore {
       allow delete: if isOwner(lecturerId) && resource != null;
     }
 
-    /**
-     * @description Rules for Student profiles. Only the student can manage their own profile.
-     * @path /students/{studentId}
-     * @allow (get, list, create, update, delete) if authenticated user matches studentId.
-     * @deny (get) if requested by a different user.
-     * @principle Ownership: Restricts access to a user's own data tree.
-     */
     match /students/{studentId} {
       allow get, list: if isOwner(studentId);
       allow create: if isOwner(studentId) && request.resource.data.id == studentId;
@@ -78,41 +44,18 @@ service cloud.firestore {
       allow delete: if isOwner(studentId) && resource != null;
     }
 
-    /**
-     * @description Courses are managed by lecturers and discoverable by eligible students.
-     * @path /courses/{courseId}
-     * @allow (get, list) if lecturer owner OR if student profile matches course criteria.
-     * @allow (create, update, delete) if user is the assigned lecturer.
-     * @deny (update) if attempting to change the lecturerId.
-     * @principle Owner-Only Writes & Attribute-Based Read Access.
-     */
     match /courses/{courseId} {
       allow get, list: if isSignedIn() && (resource.data.lecturerId == request.auth.uid || studentMatchesAcademicPath(resource.data));
       allow create: if isSignedIn() && request.resource.data.lecturerId == request.auth.uid;
       allow update: if isExistingOwner("lecturerId") && request.resource.data.lecturerId == resource.data.lecturerId;
       allow delete: if isExistingOwner("lecturerId");
 
-      /**
-       * @description Sessions within a course. Inherits lecturer-based management and student visibility.
-       * @path /courses/{courseId}/sessions/{sessionId}
-       * @allow (get, list) if lecturer owner OR if student profile matches denormalized course criteria.
-       * @allow (create, update, delete) if user is the assigned lecturer.
-       * @principle Denormalized Authorization: Uses local fields for fast session-level security checks.
-       */
       match /sessions/{sessionId} {
         allow get, list: if isSignedIn() && (resource.data.lecturerId == request.auth.uid || studentMatchesAcademicPath(resource.data));
         allow create: if isSignedIn() && request.resource.data.lecturerId == request.auth.uid;
         allow update: if isExistingOwner("lecturerId") && request.resource.data.lecturerId == resource.data.lecturerId;
         allow delete: if isExistingOwner("lecturerId");
 
-        /**
-         * @description Attendance records for a specific session.
-         * @path /courses/{courseId}/sessions/{sessionId}/attendanceRecords/{recordId}
-         * @allow (get, list) if user is the lecturer OR if the record belongs to the student.
-         * @allow (create) if student is marking their own attendance.
-         * @deny (create) if studentId in data does not match auth.uid.
-         * @principle Shared Access: Owners (lecturers) see all, creators (students) see their own.
-         */
         match /attendanceRecords/{attendanceRecordId} {
           allow get, list: if isSignedIn() && (resource.data.lecturerId == request.auth.uid || resource.data.studentId == request.auth.uid);
           allow create: if isSignedIn() && request.resource.data.studentId == request.auth.uid;
@@ -120,6 +63,11 @@ service cloud.firestore {
           allow delete: if isExistingOwner("studentId") || isExistingOwner("lecturerId");
         }
       }
+    }
+
+    // Support Collection Group queries for attendance records (Student activity log)
+    match /{path=**}/attendanceRecords/{attendanceRecordId} {
+      allow list: if isSignedIn() && (resource.data.lecturerId == request.auth.uid || resource.data.studentId == request.auth.uid);
     }
   }
 }

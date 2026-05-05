@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState } from "react";
@@ -27,15 +26,19 @@ export default function LecturerDashboard() {
   const [activeTab, setActiveTab] = useState("courses");
   const [newSessionData, setNewSessionData] = useState<any>(null);
 
-  // Courses Query
+  // Courses Query with server-side sorting
   const coursesQuery = useMemoFirebase(() => {
     if (!db || !user) return null;
-    return query(collection(db, "courses"), where("lecturerId", "==", user.uid));
+    return query(
+      collection(db, "courses"), 
+      where("lecturerId", "==", user.uid),
+      orderBy("name", "asc")
+    );
   }, [db, user]);
 
   const { data: courses, isLoading: coursesLoading } = useCollection(coursesQuery);
 
-  // Sessions Query for the selected course
+  // Sessions Query with server-side sorting
   const sessionsQuery = useMemoFirebase(() => {
     if (!db || !selectedCourseId) return null;
     return query(

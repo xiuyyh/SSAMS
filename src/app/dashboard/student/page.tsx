@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth, useFirestore, useCollection, useUser, useDoc, useMemoFirebase } from "@/firebase";
-import { collection, query, where, addDoc, doc, getDocs, limit } from "firebase/firestore";
+import { collection, query, where, addDoc, doc, getDocs, limit, collectionGroup, orderBy } from "firebase/firestore";
 import { useRouter } from "next/navigation";
 
 export default function StudentDashboard() {
@@ -34,7 +34,8 @@ export default function StudentDashboard() {
       collection(db, "courses"),
       where("department", "==", studentProfile.department),
       where("level", "==", studentProfile.level),
-      where("semester", "==", studentProfile.semester)
+      where("semester", "==", studentProfile.semester),
+      orderBy("name", "asc")
     );
   }, [db, studentProfile]);
 
@@ -42,7 +43,12 @@ export default function StudentDashboard() {
 
   const attendanceQuery = useMemoFirebase(() => {
     if (!db || !user) return null;
-    return query(collection(db, "attendanceRecords"), where("studentId", "==", user.uid));
+    // Use collectionGroup to find nested attendance records across all courses/sessions
+    return query(
+      collectionGroup(db, "attendanceRecords"), 
+      where("studentId", "==", user.uid),
+      orderBy("timestamp", "desc")
+    );
   }, [db, user]);
 
   const { data: attendanceLogs } = useCollection(attendanceQuery);
@@ -53,16 +59,6 @@ export default function StudentDashboard() {
     setIsScanning(true);
 
     try {
-      // Find the session with this token
-      // For simplicity, we search across sessions in courses
-      // In a production app, a top-level sessions collection or session discovery would be better
-      // Here we assume tokens are unique and searchable
-      
-      // For the MVP, we'll try to find any session matching the token
-      // This is a bit complex in Firestore with nested collections without a collectionGroup query
-      // For now, let's assume the user knows the course and we fetch sessions for that course
-      // But we'll do a simple mock implementation here for the scan logic
-      
       const courseIdFromToken = sessionToken.split('-')[0];
       const sessionsRef = collection(db, `courses/${courseIdFromToken}/sessions`);
       const q = query(sessionsRef, where("qrCodeValue", "==", sessionToken), limit(1));
@@ -85,6 +81,7 @@ export default function StudentDashboard() {
         courseId: courseIdFromToken,
         timestamp: new Date().toISOString(),
         status: "Present",
+        lecturerId: sessionData.lecturerId // Denormalize for easier querying
       });
 
       toast({
@@ -223,13 +220,13 @@ export default function StudentDashboard() {
               <div className="divide-y">
                 {attendanceLogs && attendanceLogs.length > 0 ? (
                   attendanceLogs.map((log, i) => (
-                    <div key={i} className="p-4 flex items-center justify-between">
+                    <div key={log.id} className="p-4 flex items-center justify-between">
                       <div className="flex items-center gap-3">
                         <div className="p-2 bg-green-100 rounded-full">
                           <CheckCircle2 className="h-4 w-4 text-green-600" />
                         </div>
                         <div>
-                          <p className="font-medium text-sm">Course Session</p>
+                          <p className="font-medium text-sm">Course Session Marked</p>
                           <p className="text-xs text-muted-foreground">{new Date(log.timestamp).toLocaleString()}</p>
                         </div>
                       </div>
