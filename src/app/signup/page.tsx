@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from "react";
@@ -9,7 +10,6 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { QrCode } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth, useFirestore } from "@/firebase";
 import { createUserWithEmailAndPassword } from "firebase/auth";
@@ -78,9 +78,6 @@ export default function Signup() {
     <div className="min-h-screen flex items-center justify-center p-4 bg-background">
       <Card className="w-full max-w-lg shadow-xl border-t-4 border-t-primary">
         <CardHeader className="space-y-1 text-center">
-          <div className="flex justify-center mb-4">
-            <QrCode className="h-10 w-10 text-primary" />
-          </div>
           <CardTitle className="text-2xl font-headline">Join ScanAttend Pro</CardTitle>
           <CardDescription className="font-body">Create your account to start managing attendance</CardDescription>
         </CardHeader>

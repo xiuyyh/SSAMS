@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { QrCode, ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import { useAuth, useFirestore, useUser } from "@/firebase";
 import { signInWithEmailAndPassword } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
@@ -82,9 +82,6 @@ export default function Login() {
     <div className="min-h-screen flex items-center justify-center p-4 bg-background">
       <div className="w-full max-w-md space-y-8">
         <div className="flex flex-col items-center text-center">
-          <div className="p-3 bg-primary/10 rounded-2xl mb-4">
-            <QrCode className="h-10 w-10 text-primary" />
-          </div>
           <h1 className="text-3xl font-headline font-bold text-primary tracking-tight">ScanAttend Pro</h1>
           <p className="text-muted-foreground mt-2 font-body">Academic Attendance Reimagined</p>
         </div>
