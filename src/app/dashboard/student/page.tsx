@@ -30,6 +30,7 @@ export default function StudentDashboard() {
   const { data: studentProfile, isLoading: profileLoading } = useDoc(studentProfileRef);
 
   // Courses Query: List courses matching the student's profile
+  // Requires Index: courses (department ASC, level ASC, semester ASC, name ASC)
   const coursesQuery = useMemoFirebase(() => {
     if (!db || !studentProfile || !studentProfile.department || !studentProfile.level || !studentProfile.semester) {
       return null;
@@ -46,6 +47,7 @@ export default function StudentDashboard() {
   const { data: courses, isLoading: coursesLoading } = useCollection(coursesQuery);
 
   // Attendance Logs Query: List records for this student
+  // Requires Index: attendanceRecords (studentId ASC, timestamp DESC)
   const attendanceQuery = useMemoFirebase(() => {
     if (!db || !user?.uid) return null;
     return query(
