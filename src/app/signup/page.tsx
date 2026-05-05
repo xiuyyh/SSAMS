@@ -12,9 +12,9 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
-import { useAuth, useFirestore } from "@/firebase";
+import { useAuth, useFirestore, useCollection, useMemoFirebase } from "@/firebase";
 import { createUserWithEmailAndPassword } from "firebase/auth";
-import { doc, setDoc } from "firebase/firestore";
+import { doc, setDoc, collection, query, orderBy } from "firebase/firestore";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { UserCircle, GraduationCap } from "lucide-react";
 
@@ -27,6 +27,14 @@ function SignupForm() {
   
   const [role, setRole] = useState<"student" | "lecturer">("student");
   const [loading, setLoading] = useState(false);
+
+  // Fetch all departments from the system
+  const departmentsQuery = useMemoFirebase(() => {
+    if (!db) return null;
+    return query(collection(db, "departments"), orderBy("name", "asc"));
+  }, [db]);
+
+  const { data: departments, isLoading: deptsLoading } = useCollection(departmentsQuery);
 
   useEffect(() => {
     const roleParam = searchParams.get("role");
@@ -104,8 +112,8 @@ function SignupForm() {
         )}
         <div className="absolute inset-0 bg-gradient-to-t from-primary/80 to-transparent flex items-end p-16">
           <div className="max-w-md text-white z-10">
-            <h1 className="text-5xl font-headline font-bold mb-6">Join the Network</h1>
-            <p className="text-xl font-body opacity-90">Start your journey with SSAMS and experience modern attendance management.</p>
+            <h1 className="text-5xl font-headline font-bold mb-6">Join SSAMS</h1>
+            <p className="text-xl font-body opacity-90">Secure Student Attendance Management System for the modern campus.</p>
           </div>
         </div>
       </div>
@@ -118,15 +126,15 @@ function SignupForm() {
               {role === "lecturer" ? <UserCircle className="h-5 w-5" /> : <GraduationCap className="h-5 w-5" />}
               {role === "lecturer" ? "Lecturer Registration" : "Student Registration"}
             </div>
-            <h2 className="text-4xl font-headline font-bold text-primary">Create Account</h2>
-            <p className="text-muted-foreground mt-2 font-body">Choose your role and provide your academic details</p>
+            <h2 className="text-4xl font-headline font-bold text-primary">Get Started</h2>
+            <p className="text-muted-foreground mt-2 font-body">Provide your details to set up your profile.</p>
           </div>
 
           <Card className="shadow-2xl border-none overflow-hidden">
             <form onSubmit={handleSubmit}>
               <CardContent className="space-y-6 pt-8">
                 <div className="space-y-3">
-                  <Label className="text-primary font-bold">Registering as:</Label>
+                  <Label className="text-primary font-bold">I am a:</Label>
                   <RadioGroup value={role} onValueChange={(v: any) => setRole(v)} className="flex gap-4">
                     <div className={`flex items-center space-x-2 p-3 rounded-lg border-2 transition-all cursor-pointer ${role === 'student' ? 'border-primary bg-primary/5' : 'border-transparent bg-accent/10'}`}>
                       <RadioGroupItem value="student" id="student" />
@@ -146,30 +154,33 @@ function SignupForm() {
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="firstName">First Name</Label>
-                    <Input id="firstName" name="firstName" placeholder="John" required />
+                    <Input id="firstName" name="firstName" placeholder="Emma" required />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="lastName">Last Name</Label>
-                    <Input id="lastName" name="lastName" placeholder="Doe" required />
+                    <Input id="lastName" name="lastName" placeholder="Smith" required />
                   </div>
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="email">Email</Label>
-                  <Input id="email" name="email" type="email" placeholder="john@university.edu" required />
+                  <Label htmlFor="email">University Email</Label>
+                  <Input id="email" name="email" type="email" placeholder="emma@university.edu" required />
                 </div>
 
                 <div className="space-y-2">
                   <Label htmlFor="dept">Department</Label>
                   <Select name="dept" required>
                     <SelectTrigger>
-                      <SelectValue placeholder="Select Department" />
+                      <SelectValue placeholder={deptsLoading ? "Loading..." : "Select Department"} />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="cs">Computer Science</SelectItem>
-                      <SelectItem value="eng">Engineering</SelectItem>
-                      <SelectItem value="bus">Business Administration</SelectItem>
-                      <SelectItem value="med">Medicine</SelectItem>
+                      {departments && departments.length > 0 ? (
+                        departments.map((d) => (
+                          <SelectItem key={d.id} value={d.name}>{d.name}</SelectItem>
+                        ))
+                      ) : (
+                        <div className="p-2 text-xs text-muted-foreground italic">No departments active.</div>
+                      )}
                     </SelectContent>
                   </Select>
                 </div>
@@ -177,7 +188,7 @@ function SignupForm() {
                 {role === "student" && (
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <Label htmlFor="level">Level</Label>
+                      <Label htmlFor="level">Academic Level</Label>
                       <Select name="level" required>
                         <SelectTrigger>
                           <SelectValue placeholder="Level" />
@@ -197,8 +208,8 @@ function SignupForm() {
                           <SelectValue placeholder="Semester" />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="1">First</SelectItem>
-                          <SelectItem value="2">Second</SelectItem>
+                          <SelectItem value="1">1st Semester</SelectItem>
+                          <SelectItem value="2">2nd Semester</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
@@ -206,30 +217,20 @@ function SignupForm() {
                 )}
 
                 <div className="space-y-2">
-                  <Label htmlFor="password">Password</Label>
+                  <Label htmlFor="password">Security Password</Label>
                   <Input id="password" name="password" type="password" required />
                 </div>
               </CardContent>
               <CardFooter className="flex flex-col space-y-4 pb-8">
                 <Button type="submit" className="w-full h-12 text-lg shadow-lg" disabled={loading}>
-                  {loading ? "Creating Account..." : `Register as ${role === 'lecturer' ? 'Lecturer' : 'Student'}`}
+                  {loading ? "Processing..." : "Complete Registration"}
                 </Button>
                 
                 <div className="text-center">
                   <div className="text-sm text-muted-foreground mb-4">
-                    Already registered?{" "}
+                    Already a member?{" "}
                     <Link href={`/?role=${role}`} className="text-primary font-bold hover:underline">
                       Sign In
-                    </Link>
-                  </div>
-                  
-                  <div className="pt-4 border-t w-full">
-                    <p className="text-xs text-muted-foreground mb-2">Wrong portal?</p>
-                    <Link 
-                      href={role === "lecturer" ? "/signup?role=student" : "/signup?role=lecturer"} 
-                      className="text-xs text-primary font-bold hover:underline"
-                    >
-                      {role === "lecturer" ? "Switch to Student Registration" : "Switch to Lecturer Registration"}
                     </Link>
                   </div>
                 </div>
@@ -244,7 +245,7 @@ function SignupForm() {
 
 export default function Signup() {
   return (
-    <Suspense fallback={<div className="min-h-screen flex items-center justify-center">Loading portal...</div>}>
+    <Suspense fallback={<div className="min-h-screen flex items-center justify-center">Loading registration portal...</div>}>
       <SignupForm />
     </Suspense>
   );

@@ -26,7 +26,6 @@ export default function LecturerDashboard() {
   const { toast } = useToast();
   const [selectedCourseId, setSelectedCourseId] = useState<string | null>(null);
   const [viewingSessionId, setViewingSessionId] = useState<string | null>(null);
-  const [isGeneratingQr, setIsGeneratingQr] = useState(false);
   const [activeTab, setActiveTab] = useState("courses");
   const [newSessionData, setNewSessionData] = useState<any>(null);
 
@@ -101,6 +100,7 @@ export default function LecturerDashboard() {
       lecturerId: user.uid,
     });
     toast({ title: "Course created!" });
+    (e.target as HTMLFormElement).reset();
   };
 
   const handleUpdateCourse = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -140,6 +140,7 @@ export default function LecturerDashboard() {
       lecturerId: user.uid,
     });
     toast({ title: "Department added!" });
+    (e.target as HTMLFormElement).reset();
   };
 
   const handleUpdateDept = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -162,7 +163,6 @@ export default function LecturerDashboard() {
   const handleGenerateSession = async (e: any) => {
     e.preventDefault();
     if (!selectedCourseId || !user?.uid || !db) return;
-    setIsGeneratingQr(true);
     
     const formData = new FormData(e.currentTarget);
     const topic = formData.get("topic") as string || "General Lecture";
@@ -207,7 +207,7 @@ export default function LecturerDashboard() {
                <QrIcon className="h-6 w-6 text-primary" />
                <h1 className="text-2xl font-headline font-bold text-primary">Lecturer Portal</h1>
             </div>
-            <p className="text-muted-foreground text-sm font-body">Secure Attendance Management System</p>
+            <p className="text-muted-foreground text-sm font-body">Manage courses, departments, and attendance.</p>
           </div>
           <div className="flex items-center gap-2">
             <Dialog>
@@ -220,7 +220,7 @@ export default function LecturerDashboard() {
                 <form onSubmit={handleCreateCourse}>
                   <DialogHeader>
                     <DialogTitle>Setup New Course</DialogTitle>
-                    <DialogDescription>Add a course to your roster to begin tracking attendance.</DialogDescription>
+                    <DialogDescription>Assign this course to one of your departments.</DialogDescription>
                   </DialogHeader>
                   <div className="grid gap-4 py-4">
                     <div className="space-y-2">
@@ -233,7 +233,7 @@ export default function LecturerDashboard() {
                         <SelectTrigger><SelectValue placeholder="Select Department" /></SelectTrigger>
                         <SelectContent>
                           {departments?.length === 0 ? (
-                            <div className="p-2 text-xs text-muted-foreground">No departments found. Go to Departments tab to add one.</div>
+                            <div className="p-2 text-xs text-muted-foreground italic">No departments found. Add one in the Departments tab.</div>
                           ) : (
                             departments?.map(d => (
                               <SelectItem key={d.id} value={d.name}>{d.name}</SelectItem>
@@ -279,11 +279,11 @@ export default function LecturerDashboard() {
           </div>
         </header>
 
-        <Tabs defaultValue="courses" value={activeTab} onValueChange={setActiveTab} className="space-y-6">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
           <TabsList className="bg-white/50 backdrop-blur-sm p-1">
-            <TabsTrigger value="courses">Dashboard</TabsTrigger>
+            <TabsTrigger value="courses">My Courses</TabsTrigger>
             <TabsTrigger value="departments">Departments</TabsTrigger>
-            <TabsTrigger value="sessions" disabled={!selectedCourseId}>Sessions</TabsTrigger>
+            <TabsTrigger value="sessions" disabled={!selectedCourseId}>Active Course Sessions</TabsTrigger>
           </TabsList>
 
           <TabsContent value="courses" className="space-y-6">
@@ -356,7 +356,7 @@ export default function LecturerDashboard() {
                     <Building2 className="h-5 w-5 text-primary" />
                     Manage Departments
                   </CardTitle>
-                  <CardDescription>Define departments to categorize your courses.</CardDescription>
+                  <CardDescription>Only departments you create will be available for your courses.</CardDescription>
                 </CardHeader>
                 <CardContent>
                   <form onSubmit={handleCreateDept} className="space-y-4">
@@ -370,10 +370,10 @@ export default function LecturerDashboard() {
               </Card>
 
               <div className="lg:col-span-2 space-y-4">
-                <h3 className="text-lg font-bold font-headline">Active Departments</h3>
+                <h3 className="text-lg font-bold font-headline">Your Departments</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {departments?.length === 0 ? (
-                    <p className="text-muted-foreground italic col-span-full">No departments defined yet.</p>
+                    <p className="text-muted-foreground italic col-span-full py-8 text-center border-2 border-dashed rounded-lg">No departments defined yet. Add your first department to begin.</p>
                   ) : (
                     departments?.map(dept => (
                       <div key={dept.id} className="flex items-center justify-between p-4 border rounded-lg bg-white shadow-sm">
@@ -396,7 +396,7 @@ export default function LecturerDashboard() {
 
           <TabsContent value="sessions" className="space-y-6">
             <div className="flex items-center gap-4 mb-4">
-               <Button variant="ghost" size="sm" onClick={() => setActiveTab("courses")}>&larr; Back</Button>
+               <Button variant="ghost" size="sm" onClick={() => setActiveTab("courses")}>&larr; Back to Courses</Button>
                <h2 className="text-xl font-bold font-headline">{selectedCourse?.name}</h2>
             </div>
             
@@ -405,14 +405,14 @@ export default function LecturerDashboard() {
                 <Card className="bg-primary text-white">
                   <CardHeader>
                     <CardTitle className="font-headline">Launch Session</CardTitle>
-                    <CardDescription className="text-primary-foreground/80">Generate a unique QR code for your class</CardDescription>
+                    <CardDescription className="text-primary-foreground/80">Start a new session and generate a QR code</CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-4">
                     {!newSessionData ? (
                       <form onSubmit={handleGenerateSession} className="space-y-4">
                         <div className="space-y-2">
-                           <Label htmlFor="topic" className="text-white">Topic</Label>
-                           <Input name="topic" placeholder="e.g. Introduction to React" className="bg-white/10 border-white/20 text-white placeholder:text-white/50" />
+                           <Label htmlFor="topic" className="text-white">Session Topic</Label>
+                           <Input name="topic" placeholder="e.g. Intro to Algorithms" className="bg-white/10 border-white/20 text-white placeholder:text-white/50" />
                         </div>
                         <Button type="submit" className="w-full bg-white text-primary hover:bg-secondary">
                           Generate QR Code
@@ -424,17 +424,17 @@ export default function LecturerDashboard() {
                            <QrIcon className="h-full w-full text-primary" />
                         </div>
                         <div className="text-center">
-                           <p className="text-xs font-bold text-primary mb-1">SESSION TOKEN</p>
-                           <code className="text-sm bg-primary/10 px-2 py-1 rounded text-primary">{newSessionData.qrCodeValue}</code>
-                           <p className="text-[10px] text-muted-foreground mt-2">Expires at {new Date(newSessionData.expiresAt).toLocaleTimeString()}</p>
+                           <p className="text-xs font-bold text-primary mb-1 uppercase">Session Token</p>
+                           <code className="text-sm bg-primary/10 px-2 py-1 rounded text-primary break-all">{newSessionData.qrCodeValue}</code>
+                           <p className="text-[10px] text-muted-foreground mt-2 italic">Expires {new Date(newSessionData.expiresAt).toLocaleTimeString()}</p>
                         </div>
                         <Button 
                           variant="destructive" 
                           size="sm" 
                           className="w-full" 
-                          onClick={() => { setNewSessionData(null); setIsGeneratingQr(false); }}
+                          onClick={() => setNewSessionData(null)}
                         >
-                          Close QR Code
+                          Close QR Display
                         </Button>
                       </div>
                     )}
@@ -446,12 +446,12 @@ export default function LecturerDashboard() {
                 <Card>
                   <CardHeader>
                     <CardTitle className="font-headline">Session History</CardTitle>
-                    <CardDescription>Review past sessions and attendance logs</CardDescription>
+                    <CardDescription>Previous class sessions and attendance logs</CardDescription>
                   </CardHeader>
                   <CardContent>
                     <div className="space-y-4">
                       {sessions?.length === 0 ? (
-                        <p className="text-muted-foreground text-sm italic py-10 text-center">No sessions recorded yet.</p>
+                        <p className="text-muted-foreground text-sm italic py-10 text-center">No sessions launched for this course yet.</p>
                       ) : (
                         sessions?.map((session) => (
                           <div key={session.id} className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/30 transition-colors">
@@ -471,25 +471,25 @@ export default function LecturerDashboard() {
                               <DialogContent className="max-w-2xl">
                                 <DialogHeader>
                                   <DialogTitle>Attendance Log: {session.topic}</DialogTitle>
-                                  <DialogDescription>List of students present for this session.</DialogDescription>
+                                  <DialogDescription>Student participation for this specific session.</DialogDescription>
                                 </DialogHeader>
-                                <ScrollArea className="max-h-[60vh] mt-4">
+                                <ScrollArea className="max-h-[60vh] mt-4 pr-4">
                                   <div className="space-y-2">
                                     {!attendanceList || attendanceList.length === 0 ? (
-                                      <p className="text-center py-8 text-muted-foreground italic">No students have marked attendance yet.</p>
+                                      <p className="text-center py-12 text-muted-foreground italic">No students recorded yet.</p>
                                     ) : (
                                       attendanceList.map((record) => (
-                                        <div key={record.id} className="flex items-center justify-between p-3 border rounded-md">
+                                        <div key={record.id} className="flex items-center justify-between p-3 border rounded-md bg-white">
                                           <div className="flex items-center gap-3">
                                             <div className="p-2 bg-green-50 rounded-full">
                                               <UserCheck className="h-4 w-4 text-green-600" />
                                             </div>
                                             <div>
-                                              <p className="font-bold text-sm">{record.studentName || 'Student Name Unavailable'}</p>
-                                              <p className="text-xs text-muted-foreground">{record.studentId}</p>
+                                              <p className="font-bold text-sm">{record.studentName || 'Student'}</p>
+                                              <p className="text-[10px] text-muted-foreground">{record.studentId}</p>
                                             </div>
                                           </div>
-                                          <Badge variant="outline" className="text-[10px]">
+                                          <Badge variant="outline" className="text-[10px] font-mono">
                                             {new Date(record.timestamp).toLocaleTimeString()}
                                           </Badge>
                                         </div>
@@ -573,7 +573,7 @@ export default function LecturerDashboard() {
           <form onSubmit={handleUpdateDept}>
             <DialogHeader>
               <DialogTitle>Edit Department</DialogTitle>
-              <DialogDescription>Change the name of this department.</DialogDescription>
+              <DialogDescription>Rename this academic department.</DialogDescription>
             </DialogHeader>
             <div className="grid gap-4 py-4">
               <div className="space-y-2">
